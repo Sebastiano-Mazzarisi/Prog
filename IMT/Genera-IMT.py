@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 28/11/2026 (confetti PDF, altoparlante e QRCode sulla riga di "by Mazzarisi")
+# Ultimo aggiornamento: 28/11/2026 (QR code del foglio PDF portato a 4 cm)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -25,7 +25,7 @@
 #              Manuale-utente-EN.txt, solo quando il testo cambia.
 #              Confetto PDF in basso a destra: mostra il pasto su un foglio A4
 #              verticale con i tasti "Stampa / Salva PDF" ed "Esci"; in fondo al foglio
-#              un QR code di 3 cm che porta alla pagina (serve  pip install qrcode).
+#              un QR code di 4 cm che porta alla pagina (serve  pip install qrcode).
 #              Crea anche i veri file PDF dei pasti (cartella pdf, uno per pasto) con
 #              Playwright/Chromium: il confetto PDF apre il file del pasto, che funziona
 #              anche su iPhone/iPad (lì la stampa dalla pagina non va). Senza connessione
@@ -869,7 +869,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .pdf-portata td strong { font-weight: 800; }
         .pdf-piede { border-top: 1px solid #d1d1d6; padding-top: 10px; font-size: 13px; color: #52525b; display: flex; justify-content: space-between; gap: 16px; }
         .pdf-qr { display: flex; justify-content: center; margin-bottom: 10px; }
-        .pdf-qr svg { width: 3cm; height: 3cm; display: block; }
+        .pdf-qr svg { width: 4cm; height: 4cm; display: block; }
         @media print {
             @page { size: A4 portrait; margin: 0; }
             html, body { background: white !important; margin: 0 !important; padding: 0 !important; }

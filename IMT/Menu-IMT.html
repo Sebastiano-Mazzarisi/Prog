@@ -130,6 +130,18 @@
         .strumenti-riga { display: flex; justify-content: center; gap: 8px; margin: -4px 0 10px; flex-wrap: wrap; }
         .strumento { height: 30px; box-sizing: border-box; padding: 0 12px; background: white; color: #007aff; border: 1px solid #b3d7ff; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
         .strumento:hover, .strumento:active { background: #e6f4ff; }
+        .coda-riga { margin: -4px 0 10px; text-align: center; }
+        .coda-stato { display: inline-block; padding: 5px 14px; background: white; border: 1px solid #d1d1d6; border-radius: 999px; font-size: 0.85rem; color: #3a3a3c; cursor: pointer; }
+        .coda-stato:hover { text-decoration: underline; }
+        .coda-stato.l0 { background: #e9f8ee; border-color: #8fd19e; color: #14532d; }
+        .coda-stato.l1 { background: #fff4e0; border-color: #f5b95a; color: #7a4a00; }
+        .coda-stato.l2 { background: #ffe8e8; border-color: #f08a8a; color: #8a1010; }
+        .coda-scelta { display: block; width: 100%; padding: 12px; margin-bottom: 8px; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+        .coda-scelta.l0 { background: #e9f8ee; border-color: #8fd19e; color: #14532d; }
+        .coda-scelta.l1 { background: #fff4e0; border-color: #f5b95a; color: #7a4a00; }
+        .coda-scelta.l2 { background: #ffe8e8; border-color: #f08a8a; color: #8a1010; }
+        .coda-scelta:disabled { opacity: 0.5; cursor: default; }
+        .coda-attuale { text-align: center; font-size: 1rem; margin: 2px 0 12px; }
         .avviso-pref { margin: -2px 0 10px; padding: 7px 12px; background: #fff8db; border: 1px solid #f0d77a; border-radius: 10px; font-size: 0.88rem; color: #5c4a00; text-align: center; cursor: pointer; }
         .avviso-pref:hover { text-decoration: underline; }
         li.preferito { background: #fff8db; border-radius: 4px; }
@@ -205,6 +217,7 @@
             <button class="strumento" id="btn-preferiti" onclick="apriPreferiti()">⭐ Preferiti</button>
             <button class="strumento" id="btn-settimana" onclick="apriSettimana()">📅 Settimana</button>
         </div>
+        <div class="coda-riga hidden" id="coda-riga"><span class="coda-stato" id="coda-stato" role="button" tabindex="0" onclick="apriCoda()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriCoda();}"></span></div>
         <div class="avviso-pref hidden" id="avviso-pref" role="button" tabindex="0"></div>
         <div class="content-wrapper" id="content-wrapper">
             <div class="content" id="menu-content" onclick="toggleLanguage()" title="Clicca per cambiare lingua">
@@ -224,7 +237,6 @@
         </details>
         <div class="footer-btns">
         <button class="pdf-btn" id="btn-pdf" onclick="menuPdf()" aria-label="Menu in PDF A4 da leggere o stampare / Menu as A4 PDF to read or print" title="PDF A4">PDF</button>
-        <button class="manuale-btn" id="btn-manuale" onclick="manualeVoce(event)" aria-label="Ascolta il manuale / Listen to the user guide" title="Ascolta il manuale / Listen to the guide"><span aria-hidden="true">🔊</span></button>
         <button class="pdf-btn" id="btn-qr" onclick="apriQr(event)" aria-label="Mostra il QR code della pagina / Show the page QR code" title="QR code">QRCode</button>
         <button class="share-btn" id="btn-condividi" onclick="apriCondivisione()" aria-label="Condividi o salva sulla Home / Share or save to Home screen" title="Condividi / Salva sulla Home">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
@@ -315,7 +327,8 @@
         let audioManuale = null, linguaManuale = null;
         function pausaManuale() {
             if (audioManuale && !audioManuale.paused) audioManuale.pause();
-            document.getElementById('btn-manuale').classList.remove('attivo');
+            const btnManuale = document.getElementById('btn-manuale');
+            if (btnManuale) btnManuale.classList.remove('attivo');
         }
         function manualeVoce(event) {
             event.stopPropagation();
@@ -628,6 +641,7 @@
                 if (Object.keys(vecchi).length) contatoreFb('online', 'PATCH', vecchi).catch(() => {});
                 n = Math.max(n, 1);
                 contatoreMostra(n, Math.max(Number(totale) || 0, n));
+                if (Date.now() - codaUltimoControllo >= CODA_OGNI_MS) codaAggiorna(adesso);
                 if (!document.getElementById('utenti-overlay').classList.contains('hidden')) aggiornaUtenti();
             } catch (e) {
                 document.getElementById('contatore-utenti').classList.add('hidden');
@@ -646,6 +660,95 @@
                 if (document.visibilityState === 'visible') contatoreCiclo();
                 else fetch(CONTATORE_URL + '/online/' + contatoreId + '.json', { method: 'DELETE', keepalive: true }).catch(() => {});
             });
+        }
+
+        // ---- C'è coda? Segnalazioni di chi è in mensa (Firebase, ramo coda) ----
+        // coda/<codice dispositivo> = { l: 0 nessuna coda, 1 un po', 2 tanta; t: ora del server }.
+        // Ogni dispositivo ha una sola segnalazione (la nuova sostituisce la vecchia); vale 20 minuti.
+        // Lo stato mostrato è quello della segnalazione più recente.
+        const CODA_VALIDITA_MS = 20 * 60000;
+        const CODA_PULIZIA_MS = 3 * 3600000;    // segnalazioni più vecchie di 3 ore vengono cancellate
+        const CODA_OGNI_MS = 15000;             // aggiornamento dello stato ogni 15 secondi
+        let codaStato = null, codaUltimoControllo = 0, codaDisponibile = true;
+        const CODA_TESTI = {
+            it: ['🟢 Nessuna coda', '🟠 Un po\' di coda', '🔴 Tanta coda'],
+            en: ['🟢 No queue', '🟠 Some queue', '🔴 Long queue']
+        };
+        function codaEta(ms) {
+            const m = Math.max(0, Math.round(ms / 60000)), it = currentLang === 'it';
+            if (m < 1) return it ? 'adesso' : 'just now';
+            return it ? `${m} min fa` : `${m} min ago`;
+        }
+        function codaTesto() {
+            const it = currentLang === 'it';
+            if (!codaStato) return it ? '🚶 C\'è coda in mensa? Segnalalo tu' : '🚶 Is there a queue? Let others know';
+            const s = codaStato;
+            let t = CODA_TESTI[currentLang][s.livello] + ' · ' + codaEta(s.eta);
+            if (s.quante > 1) t += it ? ` (${s.quante} segnalazioni)` : ` (${s.quante} reports)`;
+            return t;
+        }
+        function codaMostra() {
+            const riga = document.getElementById('coda-riga'), el = document.getElementById('coda-stato');
+            if (!codaDisponibile) { riga.classList.add('hidden'); return; }
+            el.textContent = codaTesto();
+            el.className = 'coda-stato' + (codaStato ? ' l' + codaStato.livello : '');
+            riga.classList.remove('hidden');
+            const att = document.getElementById('coda-attuale');
+            if (att) att.textContent = codaTesto();
+        }
+        async function codaAggiorna(adesso) {
+            if (!adesso) adesso = Date.now() + contatoreScarto;
+            try {
+                const tutte = await contatoreFb('coda');
+                let ultima = null, quante = 0; const vecchie = {};
+                for (const [codice, v] of Object.entries(tutte || {})) {
+                    if (!v || typeof v.t !== 'number') continue;
+                    if (v.t >= adesso - CODA_VALIDITA_MS) {
+                        quante++;
+                        if (!ultima || v.t > ultima.t) ultima = v;
+                    } else if (v.t < adesso - CODA_PULIZIA_MS) vecchie[codice] = null;
+                }
+                if (Object.keys(vecchie).length) contatoreFb('coda', 'PATCH', vecchie).catch(() => {});
+                codaStato = ultima ? { livello: Math.min(2, Math.max(0, Number(ultima.l) || 0)), eta: adesso - ultima.t, quante } : null;
+                codaDisponibile = true;
+            } catch (e) {
+                codaDisponibile = false;
+            }
+            codaUltimoControllo = Date.now();
+            codaMostra();
+        }
+        function apriCoda() {
+            const it = currentLang === 'it';
+            const corpo = apriPannello(it ? 'C\'è coda in mensa?' : 'Is there a queue at the canteen?');
+            const att = document.createElement('div'); att.className = 'coda-attuale'; att.id = 'coda-attuale';
+            att.textContent = codaTesto();
+            corpo.appendChild(att);
+            const nota = document.createElement('div'); nota.className = 'pannello-nota';
+            nota.textContent = it ? 'Sei in mensa adesso? Tocca com\'è la coda: lo vedranno subito tutti. La segnalazione vale 20 minuti.'
+                                  : 'Are you at the canteen now? Tap how the queue is: everyone will see it right away. Your report lasts 20 minutes.';
+            corpo.appendChild(nota);
+            const msg = document.createElement('div'); msg.className = 'share-msg'; msg.setAttribute('aria-live', 'polite');
+            [0, 1, 2].forEach(l => {
+                const b = document.createElement('button'); b.className = 'coda-scelta l' + l;
+                b.textContent = CODA_TESTI[currentLang][l];
+                b.onclick = async () => {
+                    corpo.querySelectorAll('.coda-scelta').forEach(x => x.disabled = true);
+                    try {
+                        if (!contatoreId) throw new Error('nessun codice');
+                        await contatoreFb('coda/' + contatoreId, 'PUT', { l, t: { '.sv': 'timestamp' } });
+                        msg.style.color = '';
+                        msg.textContent = it ? 'Grazie! Segnalazione inviata.' : 'Thanks! Report sent.';
+                        await codaAggiorna();
+                        setTimeout(chiudiPannello, 1200);
+                    } catch (e) {
+                        msg.style.color = '#d70015';
+                        msg.textContent = it ? 'Segnalazione non riuscita: controlla la connessione e riprova.' : 'Report failed: check your connection and try again.';
+                    }
+                    corpo.querySelectorAll('.coda-scelta').forEach(x => x.disabled = false);
+                };
+                corpo.appendChild(b);
+            });
+            corpo.appendChild(msg);
         }
 
         // ---- Condivisione e salvataggio sulla Home ----
@@ -1167,6 +1270,7 @@
             document.getElementById('btn-preferiti').textContent = it ? '⭐ Preferiti' : '⭐ Favourites';
             document.getElementById('btn-settimana').textContent = it ? '📅 Settimana' : '📅 Week';
             aggiornaAvvisoPref();
+            if (typeof codaMostra === 'function' && codaUltimoControllo) codaMostra();
         }
 
         // Vista settimana: da lunedì a domenica, piatti del giorno di pranzo e cena

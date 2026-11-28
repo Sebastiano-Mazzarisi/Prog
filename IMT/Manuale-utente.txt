@@ -36,8 +36,9 @@ Sotto il titolo c'è la riga del contatore:
 - al centro, in un ovale azzurro, "2 utenti collegati adesso su 12".
 
 Subito sotto, tre pulsanti: "🔍 Cerca", "⭐ Preferiti" e "📅 Settimana"
-(vedi i capitoli 8, 9 e 10). Se ci sono preferiti in arrivo, sotto i
-pulsanti compare anche una riga gialla.
+(vedi i capitoli 8, 9 e 10). Sotto i pulsanti c'è la riga della coda
+in mensa (capitolo 11) e, se ci sono preferiti in arrivo, una riga
+gialla.
 
 Poi le quattro portate: Primi, Secondi, Contorni, Frutta / Dessert.
 - IN GRASSETTO MAIUSCOLO ci sono i piatti del giorno, che cambiano ogni
@@ -49,8 +50,8 @@ In fondo alla pagina:
 - a sinistra "by Mazzarisi": toccandolo si aprono le note, cioè gli
   allergeni nei PDF originali della mensa, i link ai PDF e all'Excel
   completo e i crediti delle voci;
-- a destra, sulla stessa riga, gli ovali PDF, altoparlante del manuale
-  e QRCode e il segno di condivisione; restano lì anche quando le note
+- a destra, sulla stessa riga, gli ovali PDF e QRCode e il segno di
+  condivisione; restano lì anche quando le note
   sono aperte.
 
 
@@ -147,7 +148,22 @@ In fondo alla pagina:
 - Toccando un pranzo o una cena si apre quel pasto.
 
 
-11. MENU IN PDF: LEGGERE E STAMPARE
+11. C'È CODA IN MENSA?
+
+- Sotto i pulsanti Cerca, Preferiti e Settimana c'è una riga che dice
+  com'è la coda in mensa, secondo l'ultima segnalazione degli utenti:
+  "🟢 Nessuna coda", "🟠 Un po' di coda" o "🔴 Tanta coda", con i minuti
+  passati (per esempio "5 min fa") e, se sono più d'una, il numero di
+  segnalazioni.
+- Se nessuno ha segnalato negli ultimi 20 minuti, la riga dice
+  "C'è coda in mensa? Segnalalo tu".
+- Chi è in mensa tocca la riga e sceglie com'è la coda: tutti lo vedono
+  entro pochi secondi.
+- Ogni dispositivo ha una sola segnalazione: una nuova sostituisce la
+  precedente. Ogni segnalazione vale 20 minuti.
+
+
+12. MENU IN PDF: LEGGERE E STAMPARE
 
 - In fondo alla pagina toccare l'ovale PDF. Si apre il file PDF del
   pasto che si sta guardando, un foglio A4 verticale. Da lì, con il
@@ -171,17 +187,6 @@ In fondo alla pagina:
     poi Condividi e Salva su File);
   - "Esci" torna al menu; sul computer va bene anche il tasto Esc.
 - Il menu esce sempre su una sola pagina A4.
-
-
-12. ASCOLTARE QUESTO MANUALE
-
-- In fondo alla pagina, subito a destra dell'ovale PDF, c'è un
-  altoparlante. Toccandolo si ascolta questo manuale letto ad alta
-  voce: in italiano da Serena se la pagina è in italiano, in inglese da
-  Cori se è in inglese.
-- Mentre la lettura va, l'altoparlante è evidenziato. Toccandolo di
-  nuovo la lettura va in pausa; toccandolo ancora riprende da dove si
-  era fermata.
 
 
 13. MOSTRARE IL QR CODE

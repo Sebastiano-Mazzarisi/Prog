@@ -35,8 +35,8 @@ Below the title is the counter row:
 - in the middle, in a light blue oval, "2 users online now out of 12".
 
 Just below, three buttons: "🔍 Find", "⭐ Favourites" and "📅 Week" (see
-sections 8, 9 and 10). If a favourite is coming up, a yellow line also
-appears below the buttons.
+sections 8, 9 and 10). Below the buttons there is the canteen queue
+line (section 11) and, if a favourite is coming up, a yellow line.
 
 Then the four courses: First Courses, Main Courses, Side Dishes, Fruit &
 Dessert.
@@ -48,8 +48,8 @@ At the bottom of the page:
 - on the left, "by Mazzarisi": tap it to open the notes, with allergen
   information in the canteen's original PDFs, links to those PDFs and
   to the full Excel file, and the credits for the voices;
-- on the right, on the same line, the PDF, speaker (for this guide) and
-  QRCode ovals and the share icon; they stay there even when the notes
+- on the right, on the same line, the PDF and QRCode ovals and the
+  share icon; they stay there even when the notes
   are open.
 
 
@@ -142,7 +142,22 @@ At the bottom of the page:
 - Tap a lunch or dinner to open that meal.
 
 
-11. MENU AS A PDF: READ AND PRINT
+11. IS THERE A QUEUE AT THE CANTEEN?
+
+- Below the Find, Favourites and Week buttons there is a line showing
+  the queue at the canteen, according to the latest report from users:
+  "🟢 No queue", "🟠 Some queue" or "🔴 Long queue", with the minutes
+  since then (for example "5 min ago") and, if there are several, the
+  number of reports.
+- If nobody has reported in the last 20 minutes, the line says
+  "Is there a queue? Let others know".
+- If you are at the canteen, tap the line and choose how the queue is:
+  everyone sees it within a few seconds.
+- Each device has a single report: a new one replaces the previous one.
+  Each report lasts 20 minutes.
+
+
+12. MENU AS A PDF: READ AND PRINT
 
 - At the bottom of the page, tap the PDF oval. The PDF file of the meal
   you are looking at opens, a portrait A4 sheet. From there, with the
@@ -166,15 +181,6 @@ At the bottom of the page:
     Save to Files);
   - "Exit" goes back to the menu; on a computer the Esc key works too.
 - The menu always fits on a single A4 page.
-
-
-12. LISTENING TO THIS GUIDE
-
-- At the bottom of the page, just to the right of the PDF oval, there is
-  a speaker. Tap it to hear this guide read aloud: in Italian by Serena
-  if the page is in Italian, in English by Cori if it is in English.
-- While it plays, the speaker is highlighted. Tap it again to pause; tap
-  it once more to resume from where it stopped.
 
 
 13. SHOWING THE QR CODE

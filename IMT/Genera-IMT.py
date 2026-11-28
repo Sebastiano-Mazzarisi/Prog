@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 29/11/2026 (menu della settimana su una sola colonna)
+# Ultimo aggiornamento: 29/11/2026 (altoparlante del manuale disattivato)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -19,7 +19,7 @@
 #              (introduzione, portata, piatto, saluto) c'è una pausa di mezzo secondo;
 #              le alternative di una portata sono lette di seguito in un'unica frase,
 #              senza pause: "Minestrone oppure spaghetti." ("or" in inglese).
-#              Altoparlante a destra del confetto PDF: legge il manuale utente
+#              Altoparlante a destra del confetto PDF (ora disattivato: MANUALE_VOCE = False): legge il manuale utente
 #              (Manuale-IT.mp3 / Manuale-EN.mp3 secondo la lingua); un altro tocco
 #              mette in pausa. I due MP3 si creano dai file Manuale-utente.txt e
 #              Manuale-utente-EN.txt, solo quando il testo cambia.
@@ -34,15 +34,19 @@
 #              quelli nuovi. Ogni frase diversa è letta una volta sola (molte si
 #              ripetono tra un giorno e l'altro), dividendo il lavoro tra più
 #              processi in parallelo; poi i file si compongono unendo i pezzi.
-#              Confetto QRCode (dopo l'altoparlante): pagina bianca a tutto schermo con il
+#              Confetto QRCode (dopo il PDF): pagina bianca a tutto schermo con il
 #              QR code della pagina al centro e il tasto "Esci" in alto a destra; tiene lo
 #              schermo acceso (i browser non permettono di alzare la luminosità).
-#              I confetti PDF, altoparlante e QRCode e il pulsante Condividi restano
+#              I confetti PDF e QRCode e il pulsante Condividi restano
 #              sempre sulla riga di "by Mazzarisi", anche quando le note sono aperte.
 #              Sotto il contatore tre pulsanti: Cerca (trova un piatto e le sue prossime date),
 #              Preferiti (piatti segnati con la stellina, salvati sul dispositivo ed evidenziati
 #              con ⭐ nel menu; una riga gialla avvisa del prossimo pasto con un preferito) e
 #              Settimana (una colonna, da lunedì a domenica: data, pranzo, cena; solo piatti del giorno).
+#              C'è coda?: riga sotto i pulsanti con lo stato della coda in mensa segnalato dagli
+#              utenti (nessuna / un po' / tanta, con i minuti trascorsi); toccandola si segnala.
+#              Ogni dispositivo ha una sola segnalazione, valida 20 minuti (ramo coda di Firebase:
+#              nelle regole del database serve "coda": {".read": true, "$id": {".write": true}}).
 #              Pulsante Condividi (in basso a destra): condivide/copia il link e
 #              spiega come salvare la pagina sulla Home (PC, Mac, iPhone, Android).
 #              Genera anche manifest.webmanifest, sw.js e le icone (IMT-anteprima.jpg,
@@ -376,6 +380,11 @@ def genera_audio(base, blocks, prova=False):
                 os.startfile(str(cartella / nome))
         return
     print(f'Audio: {totale} file, {nuovi} nuovi, {len(vecchi)} vecchi cancellati alla partenza.')
+
+# Altoparlante del manuale sulla riga di "by Mazzarisi": False = disattivato (niente pulsante
+# e niente MP3 del manuale da creare); True = lo rimette.
+MANUALE_VOCE = False
+BTN_MANUALE = '        <button class="manuale-btn" id="btn-manuale" onclick="manualeVoce(event)" aria-label="Ascolta il manuale / Listen to the user guide" title="Ascolta il manuale / Listen to the guide"><span aria-hidden="true">🔊</span></button>\n'
 
 MANUALI_AUDIO = {'it': ('Manuale-utente.txt', 'Manuale-IT.mp3'),
                  'en': ('Manuale-utente-EN.txt', 'Manuale-EN.mp3')}
@@ -900,6 +909,18 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .strumenti-riga { display: flex; justify-content: center; gap: 8px; margin: -4px 0 10px; flex-wrap: wrap; }
         .strumento { height: 30px; box-sizing: border-box; padding: 0 12px; background: white; color: #007aff; border: 1px solid #b3d7ff; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
         .strumento:hover, .strumento:active { background: #e6f4ff; }
+        .coda-riga { margin: -4px 0 10px; text-align: center; }
+        .coda-stato { display: inline-block; padding: 5px 14px; background: white; border: 1px solid #d1d1d6; border-radius: 999px; font-size: 0.85rem; color: #3a3a3c; cursor: pointer; }
+        .coda-stato:hover { text-decoration: underline; }
+        .coda-stato.l0 { background: #e9f8ee; border-color: #8fd19e; color: #14532d; }
+        .coda-stato.l1 { background: #fff4e0; border-color: #f5b95a; color: #7a4a00; }
+        .coda-stato.l2 { background: #ffe8e8; border-color: #f08a8a; color: #8a1010; }
+        .coda-scelta { display: block; width: 100%; padding: 12px; margin-bottom: 8px; border-radius: 10px; font-size: 1rem; font-weight: 600; cursor: pointer; border: 1px solid transparent; }
+        .coda-scelta.l0 { background: #e9f8ee; border-color: #8fd19e; color: #14532d; }
+        .coda-scelta.l1 { background: #fff4e0; border-color: #f5b95a; color: #7a4a00; }
+        .coda-scelta.l2 { background: #ffe8e8; border-color: #f08a8a; color: #8a1010; }
+        .coda-scelta:disabled { opacity: 0.5; cursor: default; }
+        .coda-attuale { text-align: center; font-size: 1rem; margin: 2px 0 12px; }
         .avviso-pref { margin: -2px 0 10px; padding: 7px 12px; background: #fff8db; border: 1px solid #f0d77a; border-radius: 10px; font-size: 0.88rem; color: #5c4a00; text-align: center; cursor: pointer; }
         .avviso-pref:hover { text-decoration: underline; }
         li.preferito { background: #fff8db; border-radius: 4px; }
@@ -975,6 +996,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             <button class="strumento" id="btn-preferiti" onclick="apriPreferiti()">⭐ Preferiti</button>
             <button class="strumento" id="btn-settimana" onclick="apriSettimana()">📅 Settimana</button>
         </div>
+        <div class="coda-riga hidden" id="coda-riga"><span class="coda-stato" id="coda-stato" role="button" tabindex="0" onclick="apriCoda()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriCoda();}"></span></div>
         <div class="avviso-pref hidden" id="avviso-pref" role="button" tabindex="0"></div>
         <div class="content-wrapper" id="content-wrapper">
             <div class="content" id="menu-content" onclick="toggleLanguage()" title="Clicca per cambiare lingua">
@@ -994,8 +1016,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         </details>
         <div class="footer-btns">
         <button class="pdf-btn" id="btn-pdf" onclick="menuPdf()" aria-label="Menu in PDF A4 da leggere o stampare / Menu as A4 PDF to read or print" title="PDF A4">PDF</button>
-        <button class="manuale-btn" id="btn-manuale" onclick="manualeVoce(event)" aria-label="Ascolta il manuale / Listen to the user guide" title="Ascolta il manuale / Listen to the guide"><span aria-hidden="true">🔊</span></button>
-        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event)" aria-label="Mostra il QR code della pagina / Show the page QR code" title="QR code">QRCode</button>
+__BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event)" aria-label="Mostra il QR code della pagina / Show the page QR code" title="QR code">QRCode</button>
         <button class="share-btn" id="btn-condividi" onclick="apriCondivisione()" aria-label="Condividi o salva sulla Home / Share or save to Home screen" title="Condividi / Salva sulla Home">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
         </button>
@@ -1085,7 +1106,8 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         let audioManuale = null, linguaManuale = null;
         function pausaManuale() {
             if (audioManuale && !audioManuale.paused) audioManuale.pause();
-            document.getElementById('btn-manuale').classList.remove('attivo');
+            const btnManuale = document.getElementById('btn-manuale');
+            if (btnManuale) btnManuale.classList.remove('attivo');
         }
         function manualeVoce(event) {
             event.stopPropagation();
@@ -1398,6 +1420,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
                 if (Object.keys(vecchi).length) contatoreFb('online', 'PATCH', vecchi).catch(() => {});
                 n = Math.max(n, 1);
                 contatoreMostra(n, Math.max(Number(totale) || 0, n));
+                if (Date.now() - codaUltimoControllo >= CODA_OGNI_MS) codaAggiorna(adesso);
                 if (!document.getElementById('utenti-overlay').classList.contains('hidden')) aggiornaUtenti();
             } catch (e) {
                 document.getElementById('contatore-utenti').classList.add('hidden');
@@ -1416,6 +1439,95 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
                 if (document.visibilityState === 'visible') contatoreCiclo();
                 else fetch(CONTATORE_URL + '/online/' + contatoreId + '.json', { method: 'DELETE', keepalive: true }).catch(() => {});
             });
+        }
+
+        // ---- C'è coda? Segnalazioni di chi è in mensa (Firebase, ramo coda) ----
+        // coda/<codice dispositivo> = { l: 0 nessuna coda, 1 un po', 2 tanta; t: ora del server }.
+        // Ogni dispositivo ha una sola segnalazione (la nuova sostituisce la vecchia); vale 20 minuti.
+        // Lo stato mostrato è quello della segnalazione più recente.
+        const CODA_VALIDITA_MS = 20 * 60000;
+        const CODA_PULIZIA_MS = 3 * 3600000;    // segnalazioni più vecchie di 3 ore vengono cancellate
+        const CODA_OGNI_MS = 15000;             // aggiornamento dello stato ogni 15 secondi
+        let codaStato = null, codaUltimoControllo = 0, codaDisponibile = true;
+        const CODA_TESTI = {
+            it: ['🟢 Nessuna coda', '🟠 Un po\\' di coda', '🔴 Tanta coda'],
+            en: ['🟢 No queue', '🟠 Some queue', '🔴 Long queue']
+        };
+        function codaEta(ms) {
+            const m = Math.max(0, Math.round(ms / 60000)), it = currentLang === 'it';
+            if (m < 1) return it ? 'adesso' : 'just now';
+            return it ? `${m} min fa` : `${m} min ago`;
+        }
+        function codaTesto() {
+            const it = currentLang === 'it';
+            if (!codaStato) return it ? '🚶 C\\'è coda in mensa? Segnalalo tu' : '🚶 Is there a queue? Let others know';
+            const s = codaStato;
+            let t = CODA_TESTI[currentLang][s.livello] + ' · ' + codaEta(s.eta);
+            if (s.quante > 1) t += it ? ` (${s.quante} segnalazioni)` : ` (${s.quante} reports)`;
+            return t;
+        }
+        function codaMostra() {
+            const riga = document.getElementById('coda-riga'), el = document.getElementById('coda-stato');
+            if (!codaDisponibile) { riga.classList.add('hidden'); return; }
+            el.textContent = codaTesto();
+            el.className = 'coda-stato' + (codaStato ? ' l' + codaStato.livello : '');
+            riga.classList.remove('hidden');
+            const att = document.getElementById('coda-attuale');
+            if (att) att.textContent = codaTesto();
+        }
+        async function codaAggiorna(adesso) {
+            if (!adesso) adesso = Date.now() + contatoreScarto;
+            try {
+                const tutte = await contatoreFb('coda');
+                let ultima = null, quante = 0; const vecchie = {};
+                for (const [codice, v] of Object.entries(tutte || {})) {
+                    if (!v || typeof v.t !== 'number') continue;
+                    if (v.t >= adesso - CODA_VALIDITA_MS) {
+                        quante++;
+                        if (!ultima || v.t > ultima.t) ultima = v;
+                    } else if (v.t < adesso - CODA_PULIZIA_MS) vecchie[codice] = null;
+                }
+                if (Object.keys(vecchie).length) contatoreFb('coda', 'PATCH', vecchie).catch(() => {});
+                codaStato = ultima ? { livello: Math.min(2, Math.max(0, Number(ultima.l) || 0)), eta: adesso - ultima.t, quante } : null;
+                codaDisponibile = true;
+            } catch (e) {
+                codaDisponibile = false;
+            }
+            codaUltimoControllo = Date.now();
+            codaMostra();
+        }
+        function apriCoda() {
+            const it = currentLang === 'it';
+            const corpo = apriPannello(it ? 'C\\'è coda in mensa?' : 'Is there a queue at the canteen?');
+            const att = document.createElement('div'); att.className = 'coda-attuale'; att.id = 'coda-attuale';
+            att.textContent = codaTesto();
+            corpo.appendChild(att);
+            const nota = document.createElement('div'); nota.className = 'pannello-nota';
+            nota.textContent = it ? 'Sei in mensa adesso? Tocca com\\'è la coda: lo vedranno subito tutti. La segnalazione vale 20 minuti.'
+                                  : 'Are you at the canteen now? Tap how the queue is: everyone will see it right away. Your report lasts 20 minutes.';
+            corpo.appendChild(nota);
+            const msg = document.createElement('div'); msg.className = 'share-msg'; msg.setAttribute('aria-live', 'polite');
+            [0, 1, 2].forEach(l => {
+                const b = document.createElement('button'); b.className = 'coda-scelta l' + l;
+                b.textContent = CODA_TESTI[currentLang][l];
+                b.onclick = async () => {
+                    corpo.querySelectorAll('.coda-scelta').forEach(x => x.disabled = true);
+                    try {
+                        if (!contatoreId) throw new Error('nessun codice');
+                        await contatoreFb('coda/' + contatoreId, 'PUT', { l, t: { '.sv': 'timestamp' } });
+                        msg.style.color = '';
+                        msg.textContent = it ? 'Grazie! Segnalazione inviata.' : 'Thanks! Report sent.';
+                        await codaAggiorna();
+                        setTimeout(chiudiPannello, 1200);
+                    } catch (e) {
+                        msg.style.color = '#d70015';
+                        msg.textContent = it ? 'Segnalazione non riuscita: controlla la connessione e riprova.' : 'Report failed: check your connection and try again.';
+                    }
+                    corpo.querySelectorAll('.coda-scelta').forEach(x => x.disabled = false);
+                };
+                corpo.appendChild(b);
+            });
+            corpo.appendChild(msg);
         }
 
         // ---- Condivisione e salvataggio sulla Home ----
@@ -1937,6 +2049,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             document.getElementById('btn-preferiti').textContent = it ? '⭐ Preferiti' : '⭐ Favourites';
             document.getElementById('btn-settimana').textContent = it ? '📅 Settimana' : '📅 Week';
             aggiornaAvvisoPref();
+            if (typeof codaMostra === 'function' && codaUltimoControllo) codaMostra();
         }
 
         // Vista settimana: da lunedì a domenica, piatti del giorno di pranzo e cena
@@ -2080,7 +2193,8 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
     impronte_manuale = {}
     if audio:
         genera_audio(base, blocks)
-        impronte_manuale = genera_audio_manuale(base)
+        if MANUALE_VOCE:
+            impronte_manuale = genera_audio_manuale(base)
 
     # PDF veri dei pasti: il nome contiene un'impronta di piatti e aspetto del foglio
     # (contano solo le righe del modello che riguardano il foglio PDF: le modifiche al
@@ -2091,6 +2205,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
     contatore_url = CONTATORE_URL.strip().rstrip('/')
     html_code = (html_template.replace('__CONTATORE_URL__', contatore_url)
                  .replace('__QR_SVG__', qr_svg(PAGINA_URL))
+                 .replace('__BTN_MANUALE__', BTN_MANUALE if MANUALE_VOCE else '')
                  .replace('__MANUALE_IT__', 'Manuale-IT.mp3?v=' + impronte_manuale.get('it', '0'))
                  .replace('__MANUALE_EN__', 'Manuale-EN.mp3?v=' + impronte_manuale.get('en', '0'))
                  .replace('__PAGINA_URL__', PAGINA_URL)

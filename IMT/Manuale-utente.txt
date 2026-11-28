@@ -161,6 +161,10 @@ In fondo alla pagina:
   entro pochi secondi.
 - Ogni dispositivo ha una sola segnalazione: una nuova sostituisce la
   precedente. Ogni segnalazione vale 20 minuti.
+- Se hai sbagliato o la coda è finita, tocca la riga e poi "↩️ Annulla
+  la mia segnalazione": la tua segnalazione sparisce subito per tutti.
+  Il pulsante compare solo se dal tuo dispositivo c'è una segnalazione
+  ancora valida.
 
 
 12. MENU IN PDF: LEGGERE E STAMPARE

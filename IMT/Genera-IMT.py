@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 29/11/2026 (altoparlante del manuale disattivato)
+# Ultimo aggiornamento: 29/11/2026 (C'è coda?: annulla la propria segnalazione)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -44,7 +44,8 @@
 #              con ⭐ nel menu; una riga gialla avvisa del prossimo pasto con un preferito) e
 #              Settimana (una colonna, da lunedì a domenica: data, pranzo, cena; solo piatti del giorno).
 #              C'è coda?: riga sotto i pulsanti con lo stato della coda in mensa segnalato dagli
-#              utenti (nessuna / un po' / tanta, con i minuti trascorsi); toccandola si segnala.
+#              utenti (nessuna / un po' / tanta, con i minuti trascorsi); toccandola si segnala
+#              o si annulla la propria segnalazione.
 #              Ogni dispositivo ha una sola segnalazione, valida 20 minuti (ramo coda di Firebase:
 #              nelle regole del database serve "coda": {".read": true, "$id": {".write": true}}).
 #              Pulsante Condividi (in basso a destra): condivide/copia il link e
@@ -920,6 +921,9 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .coda-scelta.l1 { background: #fff4e0; border-color: #f5b95a; color: #7a4a00; }
         .coda-scelta.l2 { background: #ffe8e8; border-color: #f08a8a; color: #8a1010; }
         .coda-scelta:disabled { opacity: 0.5; cursor: default; }
+        .coda-annulla { display: block; width: 100%; padding: 10px; margin: 4px 0 8px; border-radius: 10px; font-size: 0.95rem; font-weight: 600; cursor: pointer; background: white; color: #3a3a3c; border: 1px solid #c7c7cc; }
+        .coda-annulla:hover { background: #f2f2f7; }
+        .coda-annulla:disabled { opacity: 0.5; cursor: default; }
         .coda-attuale { text-align: center; font-size: 1rem; margin: 2px 0 12px; }
         .avviso-pref { margin: -2px 0 10px; padding: 7px 12px; background: #fff8db; border: 1px solid #f0d77a; border-radius: 10px; font-size: 0.88rem; color: #5c4a00; text-align: center; cursor: pointer; }
         .avviso-pref:hover { text-decoration: underline; }
@@ -1449,6 +1453,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         const CODA_PULIZIA_MS = 3 * 3600000;    // segnalazioni più vecchie di 3 ore vengono cancellate
         const CODA_OGNI_MS = 15000;             // aggiornamento dello stato ogni 15 secondi
         let codaStato = null, codaUltimoControllo = 0, codaDisponibile = true;
+        let codaMia = null;   // segnalazione ancora valida fatta da questo dispositivo (si può annullare)
         const CODA_TESTI = {
             it: ['🟢 Nessuna coda', '🟠 Un po\\' di coda', '🔴 Tanta coda'],
             en: ['🟢 No queue', '🟠 Some queue', '🔴 Long queue']
@@ -1474,21 +1479,29 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             riga.classList.remove('hidden');
             const att = document.getElementById('coda-attuale');
             if (att) att.textContent = codaTesto();
+            const ann = document.getElementById('coda-annulla');
+            if (ann) {
+                const it = currentLang === 'it';
+                ann.classList.toggle('hidden', !codaMia);
+                if (codaMia) ann.textContent = it ? '↩️ Annulla la mia segnalazione' : '↩️ Cancel my report';
+            }
         }
         async function codaAggiorna(adesso) {
             if (!adesso) adesso = Date.now() + contatoreScarto;
             try {
                 const tutte = await contatoreFb('coda');
-                let ultima = null, quante = 0; const vecchie = {};
+                let ultima = null, quante = 0, mia = null; const vecchie = {};
                 for (const [codice, v] of Object.entries(tutte || {})) {
                     if (!v || typeof v.t !== 'number') continue;
                     if (v.t >= adesso - CODA_VALIDITA_MS) {
                         quante++;
                         if (!ultima || v.t > ultima.t) ultima = v;
+                        if (codice === contatoreId) mia = v;
                     } else if (v.t < adesso - CODA_PULIZIA_MS) vecchie[codice] = null;
                 }
                 if (Object.keys(vecchie).length) contatoreFb('coda', 'PATCH', vecchie).catch(() => {});
                 codaStato = ultima ? { livello: Math.min(2, Math.max(0, Number(ultima.l) || 0)), eta: adesso - ultima.t, quante } : null;
+                codaMia = mia;
                 codaDisponibile = true;
             } catch (e) {
                 codaDisponibile = false;
@@ -1527,7 +1540,28 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 };
                 corpo.appendChild(b);
             });
+            // annulla la segnalazione fatta da questo dispositivo (visibile solo se ce n'è una valida)
+            const ann = document.createElement('button'); ann.className = 'coda-annulla hidden'; ann.id = 'coda-annulla';
+            ann.onclick = async () => {
+                ann.disabled = true;
+                try {
+                    if (!contatoreId) throw new Error('nessun codice');
+                    await contatoreFb('coda/' + contatoreId, 'DELETE');
+                    codaMia = null;
+                    msg.style.color = '';
+                    msg.textContent = it ? 'Segnalazione annullata.' : 'Report cancelled.';
+                    await codaAggiorna();
+                    setTimeout(chiudiPannello, 1200);
+                } catch (e) {
+                    msg.style.color = '#d70015';
+                    msg.textContent = it ? 'Annullamento non riuscito: controlla la connessione e riprova.' : 'Cancelling failed: check your connection and try again.';
+                }
+                ann.disabled = false;
+            };
+            corpo.appendChild(ann);
             corpo.appendChild(msg);
+            codaMostra();
+            codaAggiorna();
         }
 
         // ---- Condivisione e salvataggio sulla Home ----

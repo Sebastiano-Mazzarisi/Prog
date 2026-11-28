@@ -155,6 +155,10 @@ At the bottom of the page:
   everyone sees it within a few seconds.
 - Each device has a single report: a new one replaces the previous one.
   Each report lasts 20 minutes.
+- If you made a mistake or the queue is gone, tap the line and then
+  "↩️ Cancel my report": your report disappears for everyone straight
+  away. The button only appears if your device has a report that is
+  still valid.
 
 
 12. MENU AS A PDF: READ AND PRINT

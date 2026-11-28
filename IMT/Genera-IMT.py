@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 28/11/2026 (PDF su iPhone con l'app sulla Home: foglio nella pagina + Condividi)
+# Ultimo aggiornamento: 28/11/2026 (confetti PDF, altoparlante e QRCode sulla riga di "by Mazzarisi")
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -34,6 +34,11 @@
 #              quelli nuovi. Ogni frase diversa è letta una volta sola (molte si
 #              ripetono tra un giorno e l'altro), dividendo il lavoro tra più
 #              processi in parallelo; poi i file si compongono unendo i pezzi.
+#              Confetto QRCode (dopo l'altoparlante): pagina bianca a tutto schermo con il
+#              QR code della pagina al centro e il tasto "Esci" in alto a destra; tiene lo
+#              schermo acceso (i browser non permettono di alzare la luminosità).
+#              I confetti PDF, altoparlante e QRCode e il pulsante Condividi restano
+#              sempre sulla riga di "by Mazzarisi", anche quando le note sono aperte.
 #              Pulsante Condividi (in basso a destra): condivide/copia il link e
 #              spiega come salvare la pagina sulla Home (PC, Mac, iPhone, Android).
 #              Genera anche manifest.webmanifest, sw.js e le icone (IMT-anteprima.jpg,
@@ -829,15 +834,16 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .nome-modifica { display: flex; gap: 4px; align-items: center; }
         .nome-input { flex: 1 1 auto; width: 0; min-width: 0; font-size: 0.9rem; padding: 4px 6px; border: 1px solid #c7c7cc; border-radius: 6px; box-sizing: border-box; }
         .nome-ok { flex-shrink: 0; padding: 4px 8px; border: none; border-radius: 6px; background: #007aff; color: white; font-weight: 600; cursor: pointer; }
-        .footer-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
-        .footer-row .source-note { flex: 1; min-width: 0; }
+        .footer-row { position: relative; }
+        .footer-row .source-note { min-width: 0; }
+        .footer-row .source-note summary { width: fit-content; cursor: pointer; }
         .share-btn { flex-shrink: 0; border: none; background: none; color: #007aff; width: 40px; height: 40px; margin-top: 1px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; }
         .share-btn:hover, .share-btn:active { background: #e6f4ff; }
-        .pdf-btn { flex-shrink: 0; align-self: center; margin-top: 1px; padding: 5px 14px; background: #e6f4ff; color: #007aff; border: 1px solid #b3d7ff; border-radius: 999px; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; cursor: pointer; }
-        .pdf-btn:hover, .pdf-btn:active { background: #cce6ff; }
-        .manuale-btn { flex-shrink: 0; align-self: center; border: none; background: none; width: 40px; height: 40px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-        .manuale-btn:hover { background: #e6f4ff; }
-        .manuale-btn.attivo { background: #007aff; box-shadow: 0 0 0 3px #b3d7ff; }
+        .footer-btns { position: absolute; top: 0; right: 0; display: flex; align-items: center; gap: 6px; }
+        .pdf-btn, .manuale-btn { flex-shrink: 0; height: 30px; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; padding: 0 12px; background: #e6f4ff; color: #007aff; border: 1px solid #b3d7ff; border-radius: 999px; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.04em; line-height: 1; cursor: pointer; white-space: nowrap; }
+        .pdf-btn:hover, .pdf-btn:active, .manuale-btn:hover { background: #cce6ff; }
+        .manuale-btn { font-size: 17px; letter-spacing: 0; padding: 0 10px; }
+        .manuale-btn.attivo { background: #007aff; border-color: #007aff; box-shadow: 0 0 0 3px #b3d7ff; }
         .share-overlay.pdf-overlay { display: block; padding: 0; background: #8e8e93; overflow: auto; -webkit-overflow-scrolling: touch; }
         .share-overlay.pdf-overlay.hidden { display: none !important; }
         .pdf-barra { position: sticky; top: 0; z-index: 2; display: flex; justify-content: center; gap: 10px; padding: 10px; background: #3a3a3c; }
@@ -887,6 +893,12 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .share-all { margin-top: 10px; color: #52525b; line-height: 1.45; }
         .share-all summary { cursor: pointer; }
         .share-all p { margin: 8px 0; }
+        .share-overlay.qr-overlay { background: #ffffff; padding: 0; align-items: center; justify-content: center; }
+        .share-overlay.qr-overlay.hidden { display: none !important; }
+        .qr-grande { display: flex; align-items: center; justify-content: center; }
+        .qr-grande svg { width: min(82vw, 72vh, 620px); height: min(82vw, 72vh, 620px); display: block; }
+        .qr-grande .qr-testo { font-size: 1rem; color: #1c1c1e; word-break: break-all; padding: 20px; text-align: center; }
+        .qr-esci { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); border: none; border-radius: 999px; padding: 9px 22px; font-size: 1rem; font-weight: 600; background: #007aff; color: white; cursor: pointer; }
         .source-note { font-size:0.8rem; line-height:1.5; color:#52525b; padding:10px; }
         .source-note a { color:#0056b3; }
         .anim-next { animation: slideOverRight 1s cubic-bezier(0.25, 1, 0.5, 1) forwards; }
@@ -932,11 +944,14 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             <p>Alternative: pagina 5 dei PDF autunnali. La sezione Frutta / Dessert riporta le alternative indicate. I refusi 2025 nelle date sono ricondotti alla decorrenza 2026.</p>
             <p>Voci della lettura / Reading voices: <a href="https://github.com/OHF-Voice/piper1-gpl">Piper</a> · Serena (<a href="https://huggingface.co/datasets/committa/serena-synthetic-it-27h">dataset serena-synthetic-it-27h</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · Cori (registrazioni <a href="https://librivox.org">LibriVox</a>, pubblico dominio / public domain).</p>
         </details>
+        <div class="footer-btns">
         <button class="pdf-btn" id="btn-pdf" onclick="menuPdf()" aria-label="Menu in PDF A4 da leggere o stampare / Menu as A4 PDF to read or print" title="PDF A4">PDF</button>
         <button class="manuale-btn" id="btn-manuale" onclick="manualeVoce(event)" aria-label="Ascolta il manuale / Listen to the user guide" title="Ascolta il manuale / Listen to the guide"><span aria-hidden="true">🔊</span></button>
+        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event)" aria-label="Mostra il QR code della pagina / Show the page QR code" title="QR code">QRCode</button>
         <button class="share-btn" id="btn-condividi" onclick="apriCondivisione()" aria-label="Condividi o salva sulla Home / Share or save to Home screen" title="Condividi / Salva sulla Home">
             <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>
         </button>
+        </div>
         </div>
     </div>
 
@@ -947,6 +962,11 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         </div>
         <template id="pdf-qr">__QR_SVG__</template>
         <div class="pdf-area"><div class="pdf-cornice" id="pdf-cornice"><div class="pdf-foglio" id="pdf-foglio"></div></div></div>
+    </div>
+
+    <div class="share-overlay qr-overlay hidden" id="qr-overlay" role="dialog" aria-modal="true" aria-label="QR code">
+        <button class="qr-esci" id="qr-esci" onclick="chiudiQr()">Esci</button>
+        <div class="qr-grande" id="qr-grande"></div>
     </div>
 
     <div class="share-overlay hidden" id="share-overlay" onclick="if (event.target === this) chiudiCondivisione()">
@@ -1206,7 +1226,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
 
         window.addEventListener('keydown', function(e) {
             if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-            if (document.querySelector('.share-overlay:not(.hidden)')) { if (e.key === 'Escape') { chiudiCondivisione(); chiudiUtenti(); chiudiPdf(); } return; }
+            if (document.querySelector('.share-overlay:not(.hidden)')) { if (e.key === 'Escape') { chiudiCondivisione(); chiudiUtenti(); chiudiPdf(); chiudiQr(); } return; }
             if (e.key === 'ArrowLeft') document.getElementById('btn-prev').click();
             else if (e.key === 'ArrowRight') document.getElementById('btn-next').click();
         });
@@ -1649,6 +1669,42 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             document.body.classList.remove('stampa-pdf');
             document.body.style.overflow = '';
         }
+
+        // QR code a tutto schermo su fondo bianco: schermo intero e schermo sempre acceso
+        // (i browser non permettono alle pagine web di alzare la luminosità dello schermo)
+        let qrWakeLock = null;
+        async function apriQr(event) {
+            if (event) event.stopPropagation();
+            const box = document.getElementById('qr-grande');
+            if (!box.innerHTML.trim()) {
+                const svg = document.getElementById('pdf-qr').innerHTML.trim();
+                if (svg) box.innerHTML = svg;
+                else { const t = document.createElement('div'); t.className = 'qr-testo'; t.textContent = PAGINA_URL; box.appendChild(t); }
+            }
+            document.getElementById('qr-esci').textContent = currentLang === 'it' ? 'Esci' : 'Exit';
+            const ov = document.getElementById('qr-overlay');
+            ov.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            try {
+                if (ov.requestFullscreen) await ov.requestFullscreen({ navigationUI: 'hide' });
+                else if (ov.webkitRequestFullscreen) ov.webkitRequestFullscreen();
+            } catch (e) {}
+            try { if (navigator.wakeLock) qrWakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+        }
+        function chiudiQr() {
+            const ov = document.getElementById('qr-overlay');
+            if (ov.classList.contains('hidden')) return;
+            ov.classList.add('hidden');
+            document.body.style.overflow = '';
+            try {
+                if (document.fullscreenElement) document.exitFullscreen();
+                else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
+            } catch (e) {}
+            if (qrWakeLock) { qrWakeLock.release().catch(() => {}); qrWakeLock = null; }
+        }
+        // uscendo dallo schermo intero (tasto Esc o gesto indietro) si chiude anche il QR code
+        document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) chiudiQr(); });
+        document.addEventListener('webkitfullscreenchange', () => { if (!document.webkitFullscreenElement) chiudiQr(); });
 
         function chiudiCondivisione() {
             document.getElementById('share-overlay').classList.add('hidden');

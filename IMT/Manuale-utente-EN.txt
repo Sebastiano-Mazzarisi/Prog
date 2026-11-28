@@ -44,8 +44,9 @@ At the bottom of the page:
 - on the left, "by Mazzarisi": tap it to open the notes, with allergen
   information in the canteen's original PDFs, links to those PDFs and
   to the full Excel file, and the credits for the voices;
-- on the right, the PDF oval, the speaker for this guide and the share
-  icon.
+- on the right, on the same line, the PDF, speaker (for this guide) and
+  QRCode ovals and the share icon; they stay there even when the notes
+  are open.
 
 
 4. CHANGING MEAL
@@ -135,7 +136,19 @@ At the bottom of the page:
   it once more to resume from where it stopped.
 
 
-10. SHARING AND SAVING TO THE HOME SCREEN
+10. SHOWING THE QR CODE
+
+- At the bottom of the page, tap the QRCode oval. The page turns all
+  white, with a large QR code of the menu in the middle: anyone who
+  points their camera at it opens the page on their own phone.
+- The screen stays on while the QR code is shown. The brightness cannot
+  be raised by a web page: if needed, turn it up by hand (on iPhone from
+  Control Centre).
+- "Exit" at the top right goes back to the menu; on a computer the Esc
+  key works too.
+
+
+11. SHARING AND SAVING TO THE HOME SCREEN
 
 Tap the share icon (the small square with an arrow pointing up), at the
 bottom right. A panel opens with:
@@ -156,7 +169,7 @@ Installed this way, the menu opens with one tap from its icon and also
 works on a weak connection.
 
 
-11. FREQUENTLY ASKED QUESTIONS
+12. FREQUENTLY ASKED QUESTIONS
 
 The menu does not update, I still see the old one?
   Pull the page down when you are at the top, or close it and open it

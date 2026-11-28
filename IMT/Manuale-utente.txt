@@ -45,8 +45,9 @@ In fondo alla pagina:
 - a sinistra "by Mazzarisi": toccandolo si aprono le note, cioè gli
   allergeni nei PDF originali della mensa, i link ai PDF e all'Excel
   completo e i crediti delle voci;
-- a destra l'ovale PDF, l'altoparlante del manuale e il segno di
-  condivisione.
+- a destra, sulla stessa riga, gli ovali PDF, altoparlante del manuale
+  e QRCode e il segno di condivisione; restano lì anche quando le note
+  sono aperte.
 
 
 4. CAMBIARE PASTO
@@ -140,7 +141,19 @@ In fondo alla pagina:
   era fermata.
 
 
-10. CONDIVIDERE E SALVARE SULLA HOME
+10. MOSTRARE IL QR CODE
+
+- In fondo alla pagina toccare l'ovale QRCode. La pagina diventa tutta
+  bianca, con al centro il QR code grande del menu: chi lo inquadra con
+  la fotocamera apre la pagina sul proprio telefono.
+- Lo schermo resta acceso finché il QR code è visibile. La luminosità
+  invece non si può alzare da una pagina web: se serve, alzarla a mano
+  (sull'iPhone dal Centro di Controllo).
+- "Esci" in alto a destra torna al menu; sul computer va bene
+  anche il tasto Esc.
+
+
+11. CONDIVIDERE E SALVARE SULLA HOME
 
 Toccare il segno di condivisione (il quadratino con la freccia in su), in
 fondo a destra. Si apre un pannello con:
@@ -161,7 +174,7 @@ Installato così, il menu si apre con un tocco dall'icona e funziona
 anche con una connessione debole.
 
 
-11. DOMANDE FREQUENTI
+12. DOMANDE FREQUENTI
 
 Il menu non si aggiorna, vedo ancora quello vecchio?
   Trascinare la pagina verso il basso quando si è in cima, oppure

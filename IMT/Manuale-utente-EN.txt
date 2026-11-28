@@ -34,6 +34,10 @@ Below the title is the counter row:
 - the Italian flag on the left, the British flag on the right;
 - in the middle, in a light blue oval, "2 users online now out of 12".
 
+Just below, three buttons: "🔍 Find", "⭐ Favourites" and "📅 Week" (see
+sections 8, 9 and 10). If a favourite is coming up, a yellow line also
+appears below the buttons.
+
 Then the four courses: First Courses, Main Courses, Side Dishes, Fruit &
 Dessert.
 - IN BOLD CAPITALS are the dishes of the day, which change every day.
@@ -101,7 +105,42 @@ At the bottom of the page:
 - Close the list with the X or by tapping outside it.
 
 
-8. MENU AS A PDF: READ AND PRINT
+8. FINDING A DISH
+
+- Below the title box, tap "🔍 Find" and type at least two letters of
+  the dish, for example "pizza" or "lasagne" (Italian works too).
+- For each dish found you see the next dates when it is served, from
+  today onwards, for example "Thu 3 Dec, lunch". Tap a date to open
+  that meal.
+- For the fixed alternatives (plain pasta, mixed salad...) it says they
+  are available at every meal.
+
+
+9. FAVOURITE DISHES
+
+- In the search, tap the star ☆ next to the dish name: it turns yellow ★
+  and the dish is added to your favourites. Tap it again to remove it.
+- In the menu, favourite dishes are highlighted in yellow with ⭐.
+- Below the buttons a yellow line shows the next meal with one of your
+  favourites, for example "⭐ Lasagne: tomorrow, lunch". Tap it to open
+  that meal.
+- "⭐ Favourites" shows the list of your favourites with their next
+  dates.
+- Favourites are saved only on your own device.
+
+
+10. THE WEEKLY MENU
+
+- Tap "📅 Week": a table opens from Monday to Sunday with the daily
+  dishes for lunch and dinner (the fixed alternatives are not repeated,
+  since they are always available).
+- The arrows at the top move to the previous or next week.
+- Today's row is coloured, the meal you are looking at has a blue frame
+  and favourites are highlighted with ⭐.
+- Tap a lunch or dinner to open that meal.
+
+
+11. MENU AS A PDF: READ AND PRINT
 
 - At the bottom of the page, tap the PDF oval. The PDF file of the meal
   you are looking at opens, a portrait A4 sheet. From there, with the
@@ -127,7 +166,7 @@ At the bottom of the page:
 - The menu always fits on a single A4 page.
 
 
-9. LISTENING TO THIS GUIDE
+12. LISTENING TO THIS GUIDE
 
 - At the bottom of the page, just to the right of the PDF oval, there is
   a speaker. Tap it to hear this guide read aloud: in Italian by Serena
@@ -136,7 +175,7 @@ At the bottom of the page:
   it once more to resume from where it stopped.
 
 
-10. SHOWING THE QR CODE
+13. SHOWING THE QR CODE
 
 - At the bottom of the page, tap the QRCode oval. The page turns all
   white, with a large QR code of the menu in the middle: anyone who
@@ -148,7 +187,7 @@ At the bottom of the page:
   key works too.
 
 
-11. SHARING AND SAVING TO THE HOME SCREEN
+14. SHARING AND SAVING TO THE HOME SCREEN
 
 Tap the share icon (the small square with an arrow pointing up), at the
 bottom right. A panel opens with:
@@ -169,7 +208,7 @@ Installed this way, the menu opens with one tap from its icon and also
 works on a weak connection.
 
 
-12. FREQUENTLY ASKED QUESTIONS
+15. FREQUENTLY ASKED QUESTIONS
 
 The menu does not update, I still see the old one?
   Pull the page down when you are at the top, or close it and open it

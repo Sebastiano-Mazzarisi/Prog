@@ -35,6 +35,10 @@ Sotto il titolo c'è la riga del contatore:
 - bandierina italiana a sinistra, inglese a destra;
 - al centro, in un ovale azzurro, "2 utenti collegati adesso su 12".
 
+Subito sotto, tre pulsanti: "🔍 Cerca", "⭐ Preferiti" e "📅 Settimana"
+(vedi i capitoli 8, 9 e 10). Se ci sono preferiti in arrivo, sotto i
+pulsanti compare anche una riga gialla.
+
 Poi le quattro portate: Primi, Secondi, Contorni, Frutta / Dessert.
 - IN GRASSETTO MAIUSCOLO ci sono i piatti del giorno, che cambiano ogni
   giorno.
@@ -104,7 +108,44 @@ In fondo alla pagina:
 - Si chiude con la X o toccando fuori dall'elenco.
 
 
-8. MENU IN PDF: LEGGERE E STAMPARE
+8. CERCARE UN PIATTO
+
+- Sotto il riquadro del titolo toccare "🔍 Cerca" e scrivere almeno due
+  lettere del piatto, per esempio "pizza" o "lasagne" (va bene anche in
+  inglese).
+- Per ogni piatto trovato compaiono le prossime date in cui c'è, da
+  oggi in avanti, per esempio "gio 3 dic a pranzo". Toccando una data
+  si apre quel pasto.
+- Per le alternative fisse (pasta in bianco, insalata mista...) c'è
+  scritto che ci sono a ogni pasto.
+
+
+9. PIATTI PREFERITI
+
+- Nella ricerca, toccare la stellina ☆ accanto al nome del piatto: diventa
+  gialla ★ e il piatto entra tra i preferiti. Toccandola di nuovo lo si
+  toglie.
+- Nel menu i piatti preferiti sono evidenziati in giallo con ⭐.
+- Sotto i pulsanti compare una riga gialla con il prossimo pasto in cui
+  c'è un preferito, per esempio "⭐ Lasagne: domani a pranzo". Toccandola
+  si apre quel pasto.
+- "⭐ Preferiti" mostra l'elenco dei propri preferiti con le prossime
+  date.
+- I preferiti restano salvati solo sul proprio dispositivo.
+
+
+10. IL MENU DELLA SETTIMANA
+
+- Toccare "📅 Settimana": si apre una tabella da lunedì a domenica con i
+  piatti del giorno del pranzo e della cena (le alternative fisse non
+  sono ripetute, perché ci sono sempre).
+- Le frecce in alto passano alla settimana precedente o successiva.
+- La riga di oggi è colorata, il pasto che si sta guardando è
+  incorniciato in blu e i preferiti sono evidenziati con ⭐.
+- Toccando un pranzo o una cena si apre quel pasto.
+
+
+11. MENU IN PDF: LEGGERE E STAMPARE
 
 - In fondo alla pagina toccare l'ovale PDF. Si apre il file PDF del
   pasto che si sta guardando, un foglio A4 verticale. Da lì, con il
@@ -130,7 +171,7 @@ In fondo alla pagina:
 - Il menu esce sempre su una sola pagina A4.
 
 
-9. ASCOLTARE QUESTO MANUALE
+12. ASCOLTARE QUESTO MANUALE
 
 - In fondo alla pagina, subito a destra dell'ovale PDF, c'è un
   altoparlante. Toccandolo si ascolta questo manuale letto ad alta
@@ -141,7 +182,7 @@ In fondo alla pagina:
   era fermata.
 
 
-10. MOSTRARE IL QR CODE
+13. MOSTRARE IL QR CODE
 
 - In fondo alla pagina toccare l'ovale QRCode. La pagina diventa tutta
   bianca, con al centro il QR code grande del menu: chi lo inquadra con
@@ -153,7 +194,7 @@ In fondo alla pagina:
   anche il tasto Esc.
 
 
-11. CONDIVIDERE E SALVARE SULLA HOME
+14. CONDIVIDERE E SALVARE SULLA HOME
 
 Toccare il segno di condivisione (il quadratino con la freccia in su), in
 fondo a destra. Si apre un pannello con:
@@ -174,7 +215,7 @@ Installato così, il menu si apre con un tocco dall'icona e funziona
 anche con una connessione debole.
 
 
-12. DOMANDE FREQUENTI
+15. DOMANDE FREQUENTI
 
 Il menu non si aggiorna, vedo ancora quello vecchio?
   Trascinare la pagina verso il basso quando si è in cima, oppure

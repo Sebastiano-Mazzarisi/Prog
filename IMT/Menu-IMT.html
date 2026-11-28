@@ -127,6 +127,42 @@
         .share-all { margin-top: 10px; color: #52525b; line-height: 1.45; }
         .share-all summary { cursor: pointer; }
         .share-all p { margin: 8px 0; }
+        .strumenti-riga { display: flex; justify-content: center; gap: 8px; margin: -4px 0 10px; flex-wrap: wrap; }
+        .strumento { height: 30px; box-sizing: border-box; padding: 0 12px; background: white; color: #007aff; border: 1px solid #b3d7ff; border-radius: 999px; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap; }
+        .strumento:hover, .strumento:active { background: #e6f4ff; }
+        .avviso-pref { margin: -2px 0 10px; padding: 7px 12px; background: #fff8db; border: 1px solid #f0d77a; border-radius: 10px; font-size: 0.88rem; color: #5c4a00; text-align: center; cursor: pointer; }
+        .avviso-pref:hover { text-decoration: underline; }
+        li.preferito { background: #fff8db; border-radius: 4px; }
+        li.preferito::after { content: " ⭐"; font-size: 0.8em; }
+        .share-overlay.pannello-overlay { align-items: flex-start; }
+        .share-panel.pannello { max-width: 720px; }
+        .cerca-input { width: 100%; box-sizing: border-box; font-size: 1rem; padding: 10px 12px; border: 1px solid #c7c7cc; border-radius: 10px; margin-bottom: 10px; }
+        .pannello-nota { color: #52525b; font-size: 0.85rem; line-height: 1.45; margin: 4px 0 10px; }
+        .piatto-ris { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #f2f2f7; }
+        .piatto-ris:last-child { border-bottom: none; }
+        .stella { flex-shrink: 0; border: none; background: none; font-size: 22px; line-height: 1; padding: 2px 4px; cursor: pointer; color: #c7c7cc; }
+        .stella.on { color: #f5b301; }
+        .piatto-nome { font-weight: 600; }
+        .piatto-nome.fisso { font-weight: 400; }
+        .piatto-date { margin-top: 3px; font-size: 0.82rem; line-height: 1.6; color: #52525b; }
+        .piatto-date a, .sett-tab a { color: #007aff; text-decoration: none; cursor: pointer; white-space: nowrap; }
+        .piatto-date a:hover, .sett-tab a:hover { text-decoration: underline; }
+        .sett-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+        .sett-nav button { border: none; background: #e6f4ff; color: #007aff; width: 36px; height: 32px; border-radius: 8px; font-size: 1rem; cursor: pointer; }
+        .sett-nav button:disabled { opacity: 0.3; cursor: default; }
+        .sett-nav span { font-weight: 600; text-align: center; flex: 1; }
+        .sett-tab { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.78rem; line-height: 1.3; }
+        .sett-tab th { padding: 5px 4px; color: #007aff; background: #e6f4ff; font-size: 0.8rem; }
+        .sett-tab th:first-child { width: 15%; }
+        .sett-tab td { padding: 5px 4px; border-bottom: 1px solid #e5e5ea; vertical-align: top; }
+        .sett-tab td:first-child { font-weight: 600; white-space: nowrap; }
+        .sett-tab td.pasto { cursor: pointer; }
+        .sett-tab td.pasto:hover { background: #f2f8ff; }
+        .sett-tab td.attuale { box-shadow: inset 0 0 0 2px #007aff; border-radius: 4px; }
+        .sett-tab tr.oggi td { background: #fff5f5; }
+        .sett-piatto { position: relative; padding-left: 9px; margin-bottom: 4px; }
+        .sett-piatto::before { content: ""; position: absolute; left: 1px; top: 0.5em; width: 4px; height: 4px; border-radius: 50%; background: #007aff; }
+        .sett-tab .pref { background: #fff8db; border-radius: 3px; }
         .share-overlay.qr-overlay { background: #ffffff; padding: 0; align-items: center; justify-content: center; }
         .share-overlay.qr-overlay.hidden { display: none !important; }
         .qr-grande { display: flex; align-items: center; justify-content: center; }
@@ -162,6 +198,12 @@
             <div class="contatore hidden" id="contatore-utenti" aria-live="polite" role="button" tabindex="0" onclick="apriUtenti()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriUtenti();}" title="Mostra i dispositivi / Show devices"></div>
             <button class="bandiera" id="bandiera-en" onclick="scegliLingua('en')" aria-label="English" title="English"><svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="uk-s"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="uk-t"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#uk-s)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#ffffff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#ffffff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg></button>
         </div>
+        <div class="strumenti-riga">
+            <button class="strumento" id="btn-cerca" onclick="apriCerca()">🔍 Cerca</button>
+            <button class="strumento" id="btn-preferiti" onclick="apriPreferiti()">⭐ Preferiti</button>
+            <button class="strumento" id="btn-settimana" onclick="apriSettimana()">📅 Settimana</button>
+        </div>
+        <div class="avviso-pref hidden" id="avviso-pref" role="button" tabindex="0"></div>
         <div class="content-wrapper" id="content-wrapper">
             <div class="content" id="menu-content" onclick="toggleLanguage()" title="Clicca per cambiare lingua">
                 <div class="course-card" id="card-primi"><h2 class="course-title" id="title-primi">Primi</h2><ul id="list-primi"></ul></div>
@@ -213,6 +255,14 @@
             <div class="share-msg" id="share-msg" aria-live="polite"></div>
             <div class="share-help" id="share-help"></div>
             <details class="share-all"><summary id="share-all-title"></summary><div id="share-all"></div></details>
+        </div>
+    </div>
+
+    <div class="share-overlay pannello-overlay hidden" id="pannello-overlay" onclick="if (event.target === this) chiudiPannello()">
+        <div class="share-panel pannello" role="dialog" aria-modal="true" aria-labelledby="pannello-titolo">
+            <button class="share-close" onclick="chiudiPannello()" aria-label="Chiudi / Close">&times;</button>
+            <h3 id="pannello-titolo"></h3>
+            <div id="pannello-corpo"></div>
         </div>
     </div>
 
@@ -425,7 +475,8 @@
                 const ul = document.getElementById('list-' + id);
                 const items = isIt ? items_it : items_en;
                 if (items && items.length > 0) {
-                    ul.innerHTML = items.map(i => `<li>${i}</li>`).join('');
+                    const pref = leggiPreferiti();
+                    ul.innerHTML = items.map((i, k) => `<li${pref.includes(chiavePiatto((items_it || [])[k] || i)) ? ' class="preferito"' : ''}>${i}</li>`).join('');
                     card.classList.remove('hidden');
                 } else card.classList.add('hidden');
             };
@@ -441,6 +492,7 @@
             contentDiv.classList.remove('anim-next', 'anim-prev', 'anim-lang');
             void contentDiv.offsetWidth; 
             if (animType) contentDiv.classList.add('anim-' + animType);
+            aggiornaStrumenti();
         }
 
         function navigate(direction) {
@@ -460,7 +512,7 @@
 
         window.addEventListener('keydown', function(e) {
             if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-            if (document.querySelector('.share-overlay:not(.hidden)')) { if (e.key === 'Escape') { chiudiCondivisione(); chiudiUtenti(); chiudiPdf(); chiudiQr(); } return; }
+            if (document.querySelector('.share-overlay:not(.hidden)')) { if (e.key === 'Escape') { chiudiCondivisione(); chiudiUtenti(); chiudiPdf(); chiudiQr(); chiudiPannello(); } return; }
             if (e.key === 'ArrowLeft') document.getElementById('btn-prev').click();
             else if (e.key === 'ArrowRight') document.getElementById('btn-next').click();
         });
@@ -939,6 +991,245 @@
         // uscendo dallo schermo intero (tasto Esc o gesto indietro) si chiude anche il QR code
         document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) chiudiQr(); });
         document.addEventListener('webkitfullscreenchange', () => { if (!document.webkitFullscreenElement) chiudiQr(); });
+
+        // ---- Cerca, Preferiti, Settimana ----
+        // Un piatto è identificato dal nome italiano (minuscolo, senza accenti); i preferiti
+        // restano salvati solo su questo dispositivo.
+        const PORTATE_DATI = ['Primi', 'Secondi', 'Contorno', 'Frutta'];
+        let indicePiatti = null;
+        function testoPiatto(h) { const d = document.createElement('div'); d.innerHTML = h || ''; return d.textContent.replace(/\s+/g, ' ').trim(); }
+        function chiavePiatto(s) { return testoPiatto(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’‘`]/g, "'").trim(); }
+        function bellaMaiuscola(s) { return (s === s.toUpperCase() && /[A-ZÀ-Ý]/.test(s)) ? s.charAt(0) + s.slice(1).toLowerCase() : s; }
+        function oggiIso() { const n = new Date(); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`; }
+        function indice() {
+            if (indicePiatti) return indicePiatti;
+            const m = new Map();
+            menuData.forEach((meal, i) => PORTATE_DATI.forEach(p => {
+                const it = meal[p + '_it'] || [], en = meal[p + '_en'] || [];
+                it.forEach((h, k) => {
+                    const chiave = chiavePiatto(h);
+                    if (!chiave) return;
+                    if (!m.has(chiave)) m.set(chiave, { chiave, it: bellaMaiuscola(testoPiatto(h)), en: bellaMaiuscola(testoPiatto(en[k] || h)), delGiorno: /<(strong|b)>/i.test(h), pasti: [] });
+                    const voce = m.get(chiave);
+                    if (voce.pasti[voce.pasti.length - 1] !== i) voce.pasti.push(i);
+                });
+            }));
+            indicePiatti = m;
+            return m;
+        }
+        function leggiPreferiti() { try { return JSON.parse(localStorage.getItem('imtPreferiti') || '[]'); } catch (e) { return []; } }
+        function salvaPreferiti(l) { try { localStorage.setItem('imtPreferiti', JSON.stringify(l)); } catch (e) {} }
+        function ePreferito(chiave) { return leggiPreferiti().includes(chiave); }
+        function cambiaPreferito(chiave) {
+            const l = leggiPreferiti();
+            const i = l.indexOf(chiave);
+            if (i === -1) l.push(chiave); else l.splice(i, 1);
+            salvaPreferiti(l);
+            renderMeal(currentIndex, null);
+        }
+        function nomePiatto(v) { return currentLang === 'it' ? v.it : v.en; }
+        function dataBreve(i) {
+            const meal = menuData[i], it = currentLang === 'it';
+            const oggi = oggiIso();
+            const dom = new Date(); dom.setDate(dom.getDate() + 1);
+            const domani = `${dom.getFullYear()}-${String(dom.getMonth() + 1).padStart(2, '0')}-${String(dom.getDate()).padStart(2, '0')}`;
+            let giorno;
+            if (meal.date === oggi) giorno = it ? 'oggi' : 'today';
+            else if (meal.date === domani) giorno = it ? 'domani' : 'tomorrow';
+            else giorno = new Date(meal.date + 'T12:00:00').toLocaleDateString(it ? 'it-IT' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+            const pranzo = meal.type.toLowerCase() === 'pranzo';
+            return giorno + (it ? (pranzo ? ' a pranzo' : ' a cena') : (pranzo ? ', lunch' : ', dinner'));
+        }
+        function vaiAPasto(i) {
+            chiudiPannello();
+            renderMeal(i, null);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+        function primoPastoDaOggi() {
+            const i = menuData.findIndex(m => m.date >= oggiIso());
+            return i === -1 ? menuData.length : i;
+        }
+        function apriPannello(titolo) {
+            document.getElementById('pannello-titolo').textContent = titolo;
+            const corpo = document.getElementById('pannello-corpo');
+            corpo.innerHTML = '';
+            document.getElementById('pannello-overlay').classList.remove('hidden');
+            return corpo;
+        }
+        function chiudiPannello() { document.getElementById('pannello-overlay').classList.add('hidden'); }
+
+        // Un piatto con stellina e prossime date (tocca una data per aprire quel pasto)
+        function rigaPiatto(v, inizio) {
+            const it = currentLang === 'it';
+            const riga = document.createElement('div'); riga.className = 'piatto-ris';
+            const stella = document.createElement('button');
+            const pref = ePreferito(v.chiave);
+            stella.className = 'stella' + (pref ? ' on' : '');
+            stella.textContent = pref ? '★' : '☆';
+            stella.title = pref ? (it ? 'Togli dai preferiti' : 'Remove from favourites') : (it ? 'Aggiungi ai preferiti' : 'Add to favourites');
+            stella.onclick = () => {
+                cambiaPreferito(v.chiave);
+                const ora = ePreferito(v.chiave);
+                stella.className = 'stella' + (ora ? ' on' : ''); stella.textContent = ora ? '★' : '☆';
+            };
+            const testo = document.createElement('div');
+            const nome = document.createElement('div');
+            nome.className = 'piatto-nome' + (v.delGiorno ? '' : ' fisso');
+            nome.textContent = nomePiatto(v);
+            const date = document.createElement('div'); date.className = 'piatto-date';
+            const prossimi = v.pasti.filter(i => i >= inizio);
+            if (!v.delGiorno && prossimi.length > 6) {
+                date.textContent = it ? 'Alternativa fissa: c\'è a ogni pasto.' : 'Fixed alternative: available at every meal.';
+            } else if (!prossimi.length) {
+                date.textContent = it ? 'Non più in programma in questa stagione.' : 'No longer scheduled this season.';
+            } else {
+                prossimi.slice(0, 8).forEach((i, k) => {
+                    if (k) date.appendChild(document.createTextNode(' · '));
+                    const a = document.createElement('a'); a.textContent = dataBreve(i); a.onclick = () => vaiAPasto(i);
+                    date.appendChild(a);
+                });
+                if (prossimi.length > 8) date.appendChild(document.createTextNode(it ? ` · e altre ${prossimi.length - 8} volte` : ` · and ${prossimi.length - 8} more`));
+            }
+            testo.appendChild(nome); testo.appendChild(date);
+            riga.appendChild(stella); riga.appendChild(testo);
+            return riga;
+        }
+
+        function apriCerca() {
+            const it = currentLang === 'it';
+            const corpo = apriPannello(it ? 'Cerca un piatto' : 'Find a dish');
+            const input = document.createElement('input');
+            input.type = 'search'; input.className = 'cerca-input'; input.autocomplete = 'off';
+            input.placeholder = it ? 'Scrivi un piatto, per esempio pizza' : 'Type a dish, e.g. pizza';
+            const nota = document.createElement('div'); nota.className = 'pannello-nota';
+            nota.textContent = it ? 'Tocca una data per aprire quel pasto, la stellina per aggiungere il piatto ai preferiti.'
+                                  : 'Tap a date to open that meal, the star to add the dish to your favourites.';
+            const ris = document.createElement('div');
+            corpo.appendChild(input); corpo.appendChild(nota); corpo.appendChild(ris);
+            const inizio = primoPastoDaOggi();
+            input.oninput = () => {
+                ris.innerHTML = '';
+                const q = chiavePiatto(input.value);
+                if (q.length < 2) return;
+                const trovati = [...indice().values()].filter(v => v.chiave.includes(q) || chiavePiatto(v.en).includes(q));
+                trovati.sort((a, b) => {
+                    const pa = a.pasti.find(i => i >= inizio), pb = b.pasti.find(i => i >= inizio);
+                    return (pa === undefined ? 1e9 : pa) - (pb === undefined ? 1e9 : pb) || nomePiatto(a).localeCompare(nomePiatto(b));
+                });
+                if (!trovati.length) { ris.textContent = it ? 'Nessun piatto trovato.' : 'No dishes found.'; return; }
+                trovati.slice(0, 40).forEach(v => ris.appendChild(rigaPiatto(v, inizio)));
+            };
+            input.onkeydown = e => { if (e.key === 'Escape') chiudiPannello(); };
+            input.focus();
+        }
+
+        function apriPreferiti() {
+            const it = currentLang === 'it';
+            const corpo = apriPannello(it ? 'I tuoi piatti preferiti' : 'Your favourite dishes');
+            const idx = indice(), inizio = primoPastoDaOggi();
+            const voci = leggiPreferiti().map(k => idx.get(k)).filter(Boolean);
+            const nota = document.createElement('div'); nota.className = 'pannello-nota';
+            nota.textContent = voci.length
+                ? (it ? 'Nel menu i preferiti sono evidenziati con ⭐. Tocca la stellina per toglierne uno, una data per aprire quel pasto.'
+                      : 'Favourites are highlighted with ⭐ in the menu. Tap the star to remove one, a date to open that meal.')
+                : (it ? 'Non hai ancora preferiti. Usa 🔍 Cerca, trova un piatto e tocca la stellina ☆ accanto al nome.'
+                      : 'No favourites yet. Use 🔍 Find, look up a dish and tap the star ☆ next to its name.');
+            corpo.appendChild(nota);
+            voci.forEach(v => corpo.appendChild(rigaPiatto(v, inizio)));
+            if (!voci.length) {
+                const b = document.createElement('button'); b.className = 'share-action'; b.textContent = it ? '🔍 Cerca un piatto' : '🔍 Find a dish';
+                b.onclick = apriCerca; corpo.appendChild(b);
+            }
+        }
+
+        // Riga gialla sotto i pulsanti: il prossimo pasto (da oggi) con un piatto preferito
+        function aggiornaAvvisoPref() {
+            const box = document.getElementById('avviso-pref');
+            const pref = leggiPreferiti();
+            box.classList.add('hidden');
+            if (!pref.length) return;
+            const idx = indice(), inizio = primoPastoDaOggi();
+            let meglio = -1;
+            pref.forEach(k => { const v = idx.get(k); if (!v) return; const p = v.pasti.find(i => i >= inizio); if (p !== undefined && (meglio === -1 || p < meglio)) meglio = p; });
+            if (meglio === -1) return;
+            const nomi = pref.map(k => idx.get(k)).filter(v => v && v.pasti.includes(meglio)).map(nomePiatto);
+            box.textContent = '⭐ ' + nomi.join(', ') + ': ' + dataBreve(meglio);
+            box.onclick = () => vaiAPasto(meglio);
+            box.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); vaiAPasto(meglio); } };
+            box.classList.remove('hidden');
+        }
+
+        function aggiornaStrumenti() {
+            const it = currentLang === 'it';
+            document.getElementById('btn-cerca').textContent = it ? '🔍 Cerca' : '🔍 Find';
+            document.getElementById('btn-preferiti').textContent = it ? '⭐ Preferiti' : '⭐ Favourites';
+            document.getElementById('btn-settimana').textContent = it ? '📅 Settimana' : '📅 Week';
+            aggiornaAvvisoPref();
+        }
+
+        // Vista settimana: da lunedì a domenica, piatti del giorno di pranzo e cena
+        let lunediSettimana = null;
+        function lunediDi(iso) { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }
+        function isoDi(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+        function apriSettimana() {
+            lunediSettimana = lunediDi(menuData[currentIndex].date);
+            disegnaSettimana();
+        }
+        function cambiaSettimana(passo) { lunediSettimana.setDate(lunediSettimana.getDate() + 7 * passo); disegnaSettimana(); }
+        function disegnaSettimana() {
+            const it = currentLang === 'it', loc = it ? 'it-IT' : 'en-GB';
+            const corpo = apriPannello(it ? 'Menu della settimana' : 'Weekly menu');
+            const giorni = [...Array(7)].map((_, k) => { const d = new Date(lunediSettimana); d.setDate(d.getDate() + k); return d; });
+            const primo = isoDi(giorni[0]), ultimo = isoDi(giorni[6]);
+            const nav = document.createElement('div'); nav.className = 'sett-nav';
+            const prima = document.createElement('button'); prima.innerHTML = '&#9664;'; prima.onclick = () => cambiaSettimana(-1);
+            prima.disabled = !menuData.some(m => m.date < primo);
+            const dopo = document.createElement('button'); dopo.innerHTML = '&#9654;'; dopo.onclick = () => cambiaSettimana(1);
+            dopo.disabled = !menuData.some(m => m.date > ultimo);
+            const etichetta = document.createElement('span');
+            const fmt = { day: 'numeric', month: 'long' };
+            etichetta.textContent = giorni[0].toLocaleDateString(loc, fmt) + ' – ' + giorni[6].toLocaleDateString(loc, fmt);
+            nav.appendChild(prima); nav.appendChild(etichetta); nav.appendChild(dopo);
+            corpo.appendChild(nav);
+            const pref = leggiPreferiti(), oggi = oggiIso();
+            const tab = document.createElement('table'); tab.className = 'sett-tab';
+            tab.innerHTML = `<thead><tr><th></th><th>${it ? 'Pranzo' : 'Lunch'}</th><th>${it ? 'Cena' : 'Dinner'}</th></tr></thead>`;
+            const tb = document.createElement('tbody');
+            giorni.forEach(d => {
+                const iso = isoDi(d);
+                const tr = document.createElement('tr'); if (iso === oggi) tr.className = 'oggi';
+                const td0 = document.createElement('td');
+                td0.textContent = d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric' });
+                tr.appendChild(td0);
+                ['pranzo', 'cena'].forEach(tipo => {
+                    const td = document.createElement('td');
+                    const i = menuData.findIndex(m => m.date === iso && m.type.toLowerCase() === tipo);
+                    if (i === -1) { td.textContent = '—'; tr.appendChild(td); return; }
+                    const meal = menuData[i];
+                    const righe = [];
+                    PORTATE_DATI.forEach(p => {
+                        const lista = meal[p + '_it'] || [], trad = meal[p + '_' + currentLang] || lista;
+                        lista.forEach((h, k) => {
+                            if (!/<(strong|b)>/i.test(h)) return;
+                            const nome = bellaMaiuscola(testoPiatto(trad[k] || h));
+                            righe.push(`<div class="sett-piatto${pref.includes(chiavePiatto(h)) ? ' pref' : ''}">${nome.replace(/</g, '&lt;')}${pref.includes(chiavePiatto(h)) ? ' ⭐' : ''}</div>`);
+                        });
+                    });
+                    td.innerHTML = righe.length ? righe.join('') : (it ? 'solo alternative fisse' : 'fixed alternatives only');
+                    td.className = 'pasto' + (i === currentIndex ? ' attuale' : '');
+                    td.title = it ? 'Apri questo pasto' : 'Open this meal';
+                    td.onclick = () => vaiAPasto(i);
+                    tr.appendChild(td);
+                });
+                tb.appendChild(tr);
+            });
+            tab.appendChild(tb);
+            corpo.appendChild(tab);
+            const nota = document.createElement('div'); nota.className = 'pannello-nota';
+            nota.textContent = it ? 'Solo i piatti del giorno; le alternative fisse ci sono sempre. Tocca un pasto per aprirlo.'
+                                  : 'Daily dishes only; the fixed alternatives are always available. Tap a meal to open it.';
+            corpo.appendChild(nota);
+        }
 
         function chiudiCondivisione() {
             document.getElementById('share-overlay').classList.add('hidden');

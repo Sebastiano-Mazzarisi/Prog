@@ -131,9 +131,11 @@ At the bottom of the page:
 
 10. THE WEEKLY MENU
 
-- Tap "📅 Week": a table opens from Monday to Sunday with the daily
-  dishes for lunch and dinner (the fixed alternatives are not repeated,
-  since they are always available).
+- Tap "📅 Week": a list opens from Monday to Sunday, in a single
+  column. For each day there is the date (for example "Mon 7"), then
+  lunch and dinner with the daily dishes; a line separates one day from
+  the next. The fixed alternatives are not repeated, since they are
+  always available.
 - The arrows at the top move to the previous or next week.
 - Today's row is coloured, the meal you are looking at has a blue frame
   and favourites are highlighted with ⭐.

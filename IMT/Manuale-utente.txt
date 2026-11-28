@@ -136,9 +136,11 @@ In fondo alla pagina:
 
 10. IL MENU DELLA SETTIMANA
 
-- Toccare "📅 Settimana": si apre una tabella da lunedì a domenica con i
-  piatti del giorno del pranzo e della cena (le alternative fisse non
-  sono ripetute, perché ci sono sempre).
+- Toccare "📅 Settimana": si apre l'elenco da lunedì a domenica, su una
+  sola colonna. Per ogni giorno c'è la data (per esempio "Lun 7"), poi
+  il pranzo e la cena con i piatti del giorno; una linea separa un
+  giorno dall'altro. Le alternative fisse non sono ripetute, perché ci
+  sono sempre.
 - Le frecce in alto passano alla settimana precedente o successiva.
 - La riga di oggi è colorata, il pasto che si sta guardando è
   incorniciato in blu e i preferiti sono evidenziati con ⭐.

@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 29/11/2026 (Cerca, Preferiti e Settimana)
+# Ultimo aggiornamento: 29/11/2026 (menu della settimana su una sola colonna)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -42,7 +42,7 @@
 #              Sotto il contatore tre pulsanti: Cerca (trova un piatto e le sue prossime date),
 #              Preferiti (piatti segnati con la stellina, salvati sul dispositivo ed evidenziati
 #              con ⭐ nel menu; una riga gialla avvisa del prossimo pasto con un preferito) e
-#              Settimana (tabella lunedì-domenica con i piatti del giorno di pranzo e cena).
+#              Settimana (una colonna, da lunedì a domenica: data, pranzo, cena; solo piatti del giorno).
 #              Pulsante Condividi (in basso a destra): condivide/copia il link e
 #              spiega come salvare la pagina sulla Home (PC, Mac, iPhone, Android).
 #              Genera anche manifest.webmanifest, sw.js e le icone (IMT-anteprima.jpg,
@@ -915,24 +915,26 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .piatto-nome { font-weight: 600; }
         .piatto-nome.fisso { font-weight: 400; }
         .piatto-date { margin-top: 3px; font-size: 0.82rem; line-height: 1.6; color: #52525b; }
-        .piatto-date a, .sett-tab a { color: #007aff; text-decoration: none; cursor: pointer; white-space: nowrap; }
-        .piatto-date a:hover, .sett-tab a:hover { text-decoration: underline; }
+        .piatto-date a { color: #007aff; text-decoration: none; cursor: pointer; white-space: nowrap; }
+        .piatto-date a:hover { text-decoration: underline; }
         .sett-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
         .sett-nav button { border: none; background: #e6f4ff; color: #007aff; width: 36px; height: 32px; border-radius: 8px; font-size: 1rem; cursor: pointer; }
         .sett-nav button:disabled { opacity: 0.3; cursor: default; }
         .sett-nav span { font-weight: 600; text-align: center; flex: 1; }
-        .sett-tab { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 0.78rem; line-height: 1.3; }
-        .sett-tab th { padding: 5px 4px; color: #007aff; background: #e6f4ff; font-size: 0.8rem; }
-        .sett-tab th:first-child { width: 15%; }
-        .sett-tab td { padding: 5px 4px; border-bottom: 1px solid #e5e5ea; vertical-align: top; }
-        .sett-tab td:first-child { font-weight: 600; white-space: nowrap; }
-        .sett-tab td.pasto { cursor: pointer; }
-        .sett-tab td.pasto:hover { background: #f2f8ff; }
-        .sett-tab td.attuale { box-shadow: inset 0 0 0 2px #007aff; border-radius: 4px; }
-        .sett-tab tr.oggi td { background: #fff5f5; }
-        .sett-piatto { position: relative; padding-left: 9px; margin-bottom: 4px; }
+        .sett-giorno { padding: 8px 0 10px; border-bottom: 2px solid #d1d1d6; }
+        .sett-giorno:last-child { border-bottom: none; }
+        .sett-giorno.oggi { background: #fff5f5; border-radius: 8px; padding-left: 6px; padding-right: 6px; }
+        .sett-data { font-weight: 700; font-size: 0.95rem; margin-bottom: 4px; }
+        .sett-pasto { padding: 4px 6px 2px; margin-bottom: 4px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; line-height: 1.3; }
+        .sett-pasto:hover { background: #f2f8ff; }
+        .sett-pasto.attuale { box-shadow: inset 0 0 0 2px #007aff; }
+        .sett-tipo { display: inline-block; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 1px 8px; border-radius: 999px; margin-bottom: 3px; }
+        .sett-tipo.pranzo { background: #007aff; color: white; }
+        .sett-tipo.cena { background: #d1b246; color: #1c1c1e; }
+        .sett-vuoto { color: #8e8e93; }
+        .sett-piatto { position: relative; padding-left: 10px; margin-bottom: 3px; }
         .sett-piatto::before { content: ""; position: absolute; left: 1px; top: 0.5em; width: 4px; height: 4px; border-radius: 50%; background: #007aff; }
-        .sett-tab .pref { background: #fff8db; border-radius: 3px; }
+        .sett-piatto.pref { background: #fff8db; border-radius: 3px; }
         .share-overlay.qr-overlay { background: #ffffff; padding: 0; align-items: center; justify-content: center; }
         .share-overlay.qr-overlay.hidden { display: none !important; }
         .qr-grande { display: flex; align-items: center; justify-content: center; }
@@ -1962,39 +1964,40 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             nav.appendChild(prima); nav.appendChild(etichetta); nav.appendChild(dopo);
             corpo.appendChild(nav);
             const pref = leggiPreferiti(), oggi = oggiIso();
-            const tab = document.createElement('table'); tab.className = 'sett-tab';
-            tab.innerHTML = `<thead><tr><th></th><th>${it ? 'Pranzo' : 'Lunch'}</th><th>${it ? 'Cena' : 'Dinner'}</th></tr></thead>`;
-            const tb = document.createElement('tbody');
+            const lista = document.createElement('div'); lista.className = 'sett-lista';
             giorni.forEach(d => {
                 const iso = isoDi(d);
-                const tr = document.createElement('tr'); if (iso === oggi) tr.className = 'oggi';
-                const td0 = document.createElement('td');
-                td0.textContent = d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric' });
-                tr.appendChild(td0);
+                const g = document.createElement('div'); g.className = 'sett-giorno' + (iso === oggi ? ' oggi' : '');
+                const data = document.createElement('div'); data.className = 'sett-data';
+                const testoData = d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric' });
+                data.textContent = testoData.charAt(0).toUpperCase() + testoData.slice(1);
+                g.appendChild(data);
                 ['pranzo', 'cena'].forEach(tipo => {
-                    const td = document.createElement('td');
+                    const box = document.createElement('div'); box.className = 'sett-pasto';
+                    const etichetta = it ? (tipo === 'pranzo' ? 'Pranzo' : 'Cena') : (tipo === 'pranzo' ? 'Lunch' : 'Dinner');
+                    let html = `<div class="sett-tipo ${tipo}">${etichetta}</div>`;
                     const i = menuData.findIndex(m => m.date === iso && m.type.toLowerCase() === tipo);
-                    if (i === -1) { td.textContent = '—'; tr.appendChild(td); return; }
+                    if (i === -1) { box.innerHTML = html + '<div class="sett-vuoto">—</div>'; box.style.cursor = 'default'; g.appendChild(box); return; }
                     const meal = menuData[i];
                     const righe = [];
                     PORTATE_DATI.forEach(p => {
-                        const lista = meal[p + '_it'] || [], trad = meal[p + '_' + currentLang] || lista;
-                        lista.forEach((h, k) => {
+                        const voci = meal[p + '_it'] || [], trad = meal[p + '_' + currentLang] || voci;
+                        voci.forEach((h, k) => {
                             if (!/<(strong|b)>/i.test(h)) return;
-                            const nome = bellaMaiuscola(testoPiatto(trad[k] || h));
-                            righe.push(`<div class="sett-piatto${pref.includes(chiavePiatto(h)) ? ' pref' : ''}">${nome.replace(/</g, '&lt;')}${pref.includes(chiavePiatto(h)) ? ' ⭐' : ''}</div>`);
+                            const nome = bellaMaiuscola(testoPiatto(trad[k] || h)).replace(/</g, '&lt;');
+                            const pr = pref.includes(chiavePiatto(h));
+                            righe.push(`<div class="sett-piatto${pr ? ' pref' : ''}">${nome}${pr ? ' ⭐' : ''}</div>`);
                         });
                     });
-                    td.innerHTML = righe.length ? righe.join('') : (it ? 'solo alternative fisse' : 'fixed alternatives only');
-                    td.className = 'pasto' + (i === currentIndex ? ' attuale' : '');
-                    td.title = it ? 'Apri questo pasto' : 'Open this meal';
-                    td.onclick = () => vaiAPasto(i);
-                    tr.appendChild(td);
+                    box.innerHTML = html + (righe.length ? righe.join('') : `<div class="sett-vuoto">${it ? 'solo alternative fisse' : 'fixed alternatives only'}</div>`);
+                    if (i === currentIndex) box.classList.add('attuale');
+                    box.title = it ? 'Apri questo pasto' : 'Open this meal';
+                    box.onclick = () => vaiAPasto(i);
+                    g.appendChild(box);
                 });
-                tb.appendChild(tr);
+                lista.appendChild(g);
             });
-            tab.appendChild(tb);
-            corpo.appendChild(tab);
+            corpo.appendChild(lista);
             const nota = document.createElement('div'); nota.className = 'pannello-nota';
             nota.textContent = it ? 'Solo i piatti del giorno; le alternative fisse ci sono sempre. Tocca un pasto per aprirlo.'
                                   : 'Daily dishes only; the fixed alternatives are always available. Tap a meal to open it.';

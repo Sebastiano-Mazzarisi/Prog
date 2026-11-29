@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 29/11/2026 (sei lingue; voci disattivate)
+# Ultimo aggiornamento: 29/11/2026 (PDF Giorno: pranzo e cena nella lingua scelta)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -28,7 +28,8 @@
 #              un QR code di 4 cm che porta alla pagina (serve  pip install qrcode).
 #              Toccando PDF si sceglie: QRCode (avviso A4 da affiggere all'ingresso della mensa,
 #              una riga in italiano, inglese, francese, spagnolo, tedesco e cinese e il QR code
-#              di 5 cm al centro del foglio), Giorno (il foglio del pasto, come prima) o
+#              di 5 cm al centro del foglio), Giorno (pranzo a sinistra e cena a destra, nella
+#              lingua impostata, testo adattato da solo all'A4) o
 #              Settimana (tutto il menu della settimana del pasto mostrato, nella lingua
 #              impostata, su un A4 verticale: tabella giorni x pranzo/cena con i piatti del
 #              giorno, le alternative fisse in fondo e il testo che si adatta da solo al foglio).
@@ -549,24 +550,52 @@ def lunedi_di(data_iso):
     return (d - timedelta(days=d.weekday())).isoformat()
 
 
-def assegna_pdf_extra(blocks, impronta_pagina):
-    """PDF in più: l'avviso con il QR code e il menu di ogni settimana in italiano e in inglese.
-    Il nome contiene un'impronta della pagina (e dei piatti della settimana): cambiano insieme."""
-    extra = {'qr': f"{CARTELLA_PDF}/avviso-qrcode-{impronta_pagina[:10]}.pdf", 'settimane': {}}
+LINGUE_PDF = ('it', 'en', 'fr', 'es', 'de', 'zh')
+
+
+def assegna_pdf_extra(blocks, impronta_pagina, diz_piatti):
+    """File PDF veri: l'avviso con il QR code, il foglio di ogni giorno (pranzo e cena) e quello di
+    ogni settimana, in tutte le lingue. Solo da oggi in avanti: per i giorni passati il foglio si
+    apre dentro la pagina (così i file da caricare su GitHub restano pochi).
+    Il nome contiene un'impronta dei fogli, dei piatti e delle traduzioni: cambiano insieme."""
+    oggi = datetime.now().strftime('%Y-%m-%d')
+    lun_oggi = lunedi_di(oggi)
+    extra = {'qr': f"{CARTELLA_PDF}/avviso-qrcode-{impronta_pagina[:10]}.pdf", 'giorni': {}, 'settimane': {}}
+
+    def impronta(pasti, lingua):
+        voci = set()
+        for p in pasti:
+            for c in ('Primi_it', 'Secondi_it', 'Contorno_it', 'Frutta_it'):
+                voci.update(re.sub(r'</?strong>', '', v) for v in p.get(c, []))
+        trad = {v: diz_piatti.get(v, {}).get(lingua) for v in sorted(voci)}
+        dati = json.dumps([[p.get(c) for c in sorted(p) if c not in ('audio', 'pdf')] for p in pasti], ensure_ascii=False)
+        return hashlib.sha1((dati + json.dumps(trad, ensure_ascii=False) + impronta_pagina + lingua).encode('utf-8')).hexdigest()[:10]
+
+    giorni = {}
+    for b in blocks:
+        giorni.setdefault(b['date'], []).append(b)
+    for data, pasti in sorted(giorni.items()):
+        if data < oggi:
+            continue
+        for lingua in LINGUE_PDF:
+            extra['giorni'][f'{data}|{lingua}'] = f"{CARTELLA_PDF}/giorno-{data}-{lingua}-{impronta(pasti, lingua)}.pdf"
     settimane = {}
     for b in blocks:
         settimane.setdefault(lunedi_di(b['date']), []).append(b)
     for lun, pasti in sorted(settimane.items()):
-        dati = json.dumps([[p.get(c) for c in sorted(p) if c not in ('audio', 'pdf')] for p in pasti], ensure_ascii=False)
-        for lingua in ('it', 'en', 'fr', 'es', 'de', 'zh'):
-            imp = hashlib.sha1((dati + impronta_pagina + lingua).encode('utf-8')).hexdigest()[:10]
-            extra['settimane'][f'{lun}|{lingua}'] = f"{CARTELLA_PDF}/settimana-{lun}-{lingua}-{imp}.pdf"
+        if lun < lun_oggi:
+            continue
+        for lingua in LINGUE_PDF:
+            extra['settimane'][f'{lun}|{lingua}'] = f"{CARTELLA_PDF}/settimana-{lun}-{lingua}-{impronta(pasti, lingua)}.pdf"
     return extra
 
 
 def lavori_pdf(blocks, extra):
     """Elenco dei PDF da stampare: (percorso, funzione della pagina da chiamare, argomenti)."""
-    lavori = [(b['pdf'], 'giorno', [b['date'], b['type']]) for b in blocks if b.get('pdf')]
+    lavori = []
+    for chiave, percorso in extra.get('giorni', {}).items():
+        data, lingua = chiave.split('|')
+        lavori.append((percorso, 'giorno', [data, lingua]))
     if extra.get('qr'):
         lavori.append((extra['qr'], 'qr', []))
     for chiave, percorso in extra.get('settimane', {}).items():
@@ -611,10 +640,7 @@ def genera_pdf(base, file_html, lavori):
             pagina.wait_for_function('typeof menuData !== "undefined" && typeof apriPdf === "function"')
             for n, (percorso, tipo, argomenti) in enumerate(da_fare, 1):
                 if tipo == 'giorno':
-                    pagina.evaluate("""([d, t]) => {
-                        currentIndex = menuData.findIndex(m => m.date === d && m.type === t);
-                        apriPdf();
-                    }""", argomenti)
+                    pagina.evaluate('([d, l]) => apriFoglioGiorno(d, l)', argomenti)
                 elif tipo == 'qr':
                     pagina.evaluate('apriFoglioQr()')
                 else:
@@ -1018,6 +1044,19 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .pdf-qr-freccia { position: absolute; left: 381px; width: 32px; height: 24px; color: #007aff; }
         .pdf-qr-piede { position: absolute; left: 56px; right: 56px; bottom: 44px; display: flex; justify-content: space-between; border-top: 1px solid #d1d1d6; padding-top: 12px; font-size: 13px; color: #52525b; }
         .pdf-foglio.pdf-settfoglio { padding: 40px 40px 34px; }
+        .pdf-foglio.pdf-giornofoglio { padding: 48px 52px 40px; }
+        .pdf-giorno-pasti { display: grid; grid-template-columns: 1fr 1fr; margin-top: 18px; }
+        .pdf-giorno-pasti div { padding: 8px 12px; text-align: center; font-size: 19px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid rgba(0,0,0,0.55); }
+        .pdf-giorno-pranzo { background: #007aff; color: white; border-radius: 10px 0 0 0; }
+        .pdf-giorno-cena { background: #d1b246; color: #1c1c1e; border-left: none !important; border-radius: 0 10px 0 0; }
+        .pdf-corpo.pdf-giorno-corpo { gap: 12px; margin-top: 12px; min-height: 0; overflow: hidden; font-size: 17px; }
+        .pdf-portata.pdf-giorno-tab { font-size: 1em; }
+        .pdf-portata.pdf-giorno-tab th { text-align: center; font-size: 0.95em; }
+        .pdf-portata.pdf-giorno-tab td { width: 50%; padding: 6px 10px; vertical-align: top; }
+        .pdf-portata.pdf-giorno-tab td::before { content: none; }
+        .pdf-voce { position: relative; padding-left: 15px; margin: 2px 0 3px; }
+        .pdf-voce::before { content: ''; position: absolute; left: 2px; top: 0.6em; width: 6px; height: 6px; border-radius: 50%; background: #007aff; }
+        .pdf-voce strong { font-weight: 800; }
         .pdf-testa.pdf-sett-testa { padding: 14px 20px; }
         .pdf-sett-testa .pdf-tipo { font-size: 28px; }
         .pdf-sett-testa .pdf-data { font-size: 17px; margin-top: 4px; }
@@ -2077,12 +2116,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                  () => pdfFileOFoglio(PDF_EXTRA.qr, 'Menu-IMT-QRCode.pdf', apriFoglioQr)],
                 ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
                  tx('Giorno', 'Day', "Jour", "Día", "Tag", "当天"),
-                 (tx('Il menu di questo pasto: ', 'This meal: ', "Ce repas : ", "Esta comida: ", "Diese Mahlzeit: ", "本餐：")) + dataBreve(currentIndex),
-                 () => { const meal = menuData[currentIndex]; pdfFileOFoglio(meal.pdf, `Menu-IMT-${meal.date}-${meal.type.toLowerCase()}.pdf`, apriPdf); }],
+                 tx('Pranzo e cena del giorno: ', 'Lunch and dinner of the day: ', 'Déjeuner et dîner du jour : ', 'Almuerzo y cena del día: ', 'Mittag- und Abendessen des Tages: ', '当天午餐和晚餐：') + dataPasto(menuData[currentIndex]),
+                 () => { const d = menuData[currentIndex].date; pdfFileOFoglio((PDF_EXTRA.giorni || {})[d + '|' + currentLang], `Menu-IMT-${d}-${currentLang}.pdf`, () => apriFoglioGiorno(d, currentLang)); }],
                 ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
                  tx('Settimana', 'Week', "Semaine", "Semana", "Woche", "本周"),
                  tx('Tutto il menu della settimana, in italiano: ', 'The whole week, in English: ', 'Toute la semaine, en français : ', 'Toda la semana, en español: ', 'Die ganze Woche, auf Deutsch: ', '整周菜单（中文）：') + intervalloSettimana(lun, currentLang),
-                 () => pdfFileOFoglio(PDF_EXTRA.settimane[lun + '|' + currentLang], `Menu-IMT-settimana-${lun}-${currentLang}.pdf`, () => apriFoglioSettimana(lun, currentLang))]
+                 () => pdfFileOFoglio((PDF_EXTRA.settimane || {})[lun + '|' + currentLang], `Menu-IMT-settimana-${lun}-${currentLang}.pdf`, () => apriFoglioSettimana(lun, currentLang))]
             ];
             scelte.forEach(([icona, titolo, desc, azione]) => {
                 const b = document.createElement('button'); b.className = 'pdf-scelta';
@@ -2223,36 +2262,54 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         }
 
 
-        function apriPdf() {
-
-            const meal = menuData[currentIndex];
-            if (!meal) return;
-            const isIt = currentLang === 'it';   // il foglio è bilingue; la lingua vale solo per i tasti
-            const portate = [
-                ['Primi', 'First Courses', meal.Primi_it, meal.Primi_en],
-                ['Secondi', 'Main Courses', meal.Secondi_it, meal.Secondi_en],
-                ['Contorni', 'Side Dishes', meal.Contorno_it, meal.Contorno_en],
-                ['Frutta / Dessert', 'Fruit & Dessert', meal.Frutta_it, meal.Frutta_en]
-            ];
+        // Foglio Giorno: pranzo a sinistra e cena a destra, nella lingua scelta; il testo si
+        // rimpicciolisce da solo quanto basta perché tutto stia su un solo foglio A4
+        function apriFoglioGiorno(dataIso, lingua) {
+            lingua = lingua || currentLang;
+            const T = (...v) => txl(lingua, ...v);
+            const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+            const pr = menuData.find(m => m.date === dataIso && m.type.toLowerCase() === 'pranzo');
+            const ce = menuData.find(m => m.date === dataIso && m.type.toLowerCase() === 'cena');
+            const rif = pr || ce;
+            if (!rif) return;
+            const titoli = {
+                Primi: T('Primi', 'First courses', 'Premiers plats', 'Primeros platos', 'Erste Gänge', '第一道菜'),
+                Secondi: T('Secondi', 'Main courses', 'Plats principaux', 'Segundos platos', 'Hauptgerichte', '主菜'),
+                Contorno: T('Contorni', 'Side dishes', 'Accompagnements', 'Guarniciones', 'Beilagen', '配菜'),
+                Frutta: T('Frutta / Dessert', 'Fruit & dessert', 'Fruits / Desserts', 'Fruta / Postres', 'Obst / Desserts', '水果 / 甜点')
+            };
+            const cella = (meal, p) => {
+                if (!meal) return '—';
+                const voci = piatti(meal, p, lingua);
+                return voci.length ? voci.map(h => `<div class="pdf-voce">${h}</div>`).join('') : '—';
+            };
             let corpo = '';
-            // ogni portata: italiano a sinistra, inglese a destra, riga per riga
-            portate.forEach(p => {
-                const it = p[2] || [], en = p[3] || [];
-                const righe = Math.max(it.length, en.length);
-                if (!righe) return;
-                let tr = '';
-                for (let i = 0; i < righe; i++) tr += `<tr><td>${it[i] || ''}</td><td>${en[i] || ''}</td></tr>`;
-                corpo += `<table class="pdf-portata"><thead><tr><th>${p[0]}</th><th>${p[1]}</th></tr></thead><tbody>${tr}</tbody></table>`;
+            PORTATE_DATI.forEach(p => {
+                const c = m => m && (m[p + '_it'] || []).length;
+                if (!c(pr) && !c(ce)) return;
+                corpo += `<table class="pdf-portata pdf-giorno-tab"><thead><tr><th colspan="2">${titoli[p]}</th></tr></thead>` +
+                         `<tbody><tr><td>${cella(pr, p)}</td><td>${cella(ce, p)}</td></tr></tbody></table>`;
             });
-            const cena = meal.type.toLowerCase() !== 'pranzo';
             const qr = document.getElementById('pdf-qr').innerHTML.trim();
             mostraFoglioPdf(
-                `<div class="pdf-testa${cena ? ' cena' : ''}"><div class="pdf-tipo">IMT - ${meal.meal_type_it}<span class="pdf-sep">|</span><span class="pdf-en">${meal.meal_type_en}</span></div>` +
-                `<div class="pdf-data">${meal.date_it}<span class="pdf-sep">|</span><span class="pdf-en">${meal.date_en}</span></div></div>` +
-                `<div class="pdf-corpo">${corpo}</div>` +
+                `<div class="pdf-testa"><div class="pdf-tipo">IMT - ${T('MENU DEL GIORNO', 'DAILY MENU', 'MENU DU JOUR', 'MENÚ DEL DÍA', 'TAGESMENÜ', '今日菜单')}</div>` +
+                `<div class="pdf-data">${esc(dataPasto(rif, lingua))}</div></div>` +
+                `<div class="pdf-giorno-pasti"><div class="pdf-giorno-pranzo">${T('Pranzo', 'Lunch', 'Déjeuner', 'Almuerzo', 'Mittagessen', '午餐')}</div>` +
+                `<div class="pdf-giorno-cena">${T('Cena', 'Dinner', 'Dîner', 'Cena', 'Abendessen', '晚餐')}</div></div>` +
+                `<div class="pdf-corpo pdf-giorno-corpo">${corpo}</div>` +
                 (qr ? `<div class="pdf-qr">${qr}</div>` : '') +
-                `<div class="pdf-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`, '');
+                `<div class="pdf-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`,
+                'pdf-giornofoglio');
+            const box = document.querySelector('#pdf-foglio .pdf-giorno-corpo');
+            let fs = 17;
+            box.style.fontSize = fs + 'px';
+            while (box.scrollHeight > box.clientHeight + 1 && fs > 9) {
+                fs -= 0.5;
+                box.style.fontSize = fs + 'px';
+            }
         }
+        // compatibilità: il foglio del pasto mostrato
+        function apriPdf() { const m = menuData[currentIndex]; if (m) apriFoglioGiorno(m.date, currentLang); }
 
         function scalaPdf() {
             const ov = document.getElementById('pdf-overlay');
@@ -2698,13 +2755,18 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         if MANUALE_VOCE:
             impronte_manuale = genera_audio_manuale(base)
 
-    # PDF veri dei pasti: il nome contiene un'impronta di piatti e aspetto del foglio
-    # (contano solo le righe del modello che riguardano il foglio PDF: le modifiche al
-    # resto della pagina non costringono a rifare e ricaricare tutti i 182 PDF)
+    # PDF veri (avviso QR, giorni, settimane): l'impronta tiene conto solo delle parti della pagina
+    # che disegnano i fogli (righe con "pdf" o "qr", funzioni dei fogli e delle lingue), così
+    # le modifiche al resto della pagina non costringono a rifare e ricaricare tutti i PDF
     righe_foglio = [r for r in html_template.splitlines() if 'pdf' in r.lower() or 'qr' in r.lower()]
-    assegna_pdf(blocks, hashlib.sha1(('\n'.join(righe_foglio) + PAGINA_URL).encode('utf-8')).hexdigest())
-    # avviso QR e settimane: l'impronta segue tutta la pagina (sono pochi file, rifarli costa poco)
-    pdf_extra = assegna_pdf_extra(blocks, hashlib.sha1((html_template + PAGINA_URL).encode('utf-8')).hexdigest())
+    def tratto(inizio, fine):
+        a = html_template.find(inizio); b = html_template.find(fine, a + 1)
+        return html_template[a:b] if a >= 0 and b > a else html_template
+    parti_fogli = ('\n'.join(righe_foglio)
+                   + tratto('// ---- Lingue:', '// Scelta della lingua')
+                   + tratto('// mostra un foglio A4 nella pagina', 'function scalaPdf()')
+                   + tratto('// ---- Cerca, Preferiti, Settimana ----', 'function leggiPreferiti()'))
+    pdf_extra = assegna_pdf_extra(blocks, hashlib.sha1((parti_fogli + PAGINA_URL).encode('utf-8')).hexdigest(), diz_piatti)
 
     contatore_url = CONTATORE_URL.strip().rstrip('/')
     html_code = (html_template.replace('__CONTATORE_URL__', contatore_url)

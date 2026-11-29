@@ -74,7 +74,7 @@
         .bandiera.lingua-btn { opacity: 1; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; border: 1px solid #c7c7cc; background: white; line-height: 1; }
         .bandiera.lingua-btn:hover { background: #e6f4ff; }
         .bandiera.lingua-btn span { font-size: 0.72rem; font-weight: 700; color: #3a3a3c; }
-        .lingua-scelta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; margin-bottom: 8px; border: 1px solid #d1d1d6; border-radius: 12px; background: white; font-size: 1rem; cursor: pointer; text-align: left; }
+        .lingua-scelta { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; margin-bottom: 8px; border: 1px solid #d1d1d6; border-radius: 12px; background: white; font-size: 1rem; cursor: pointer; text-align: left; }
         .lingua-scelta:hover { background: #f2f8ff; }
         html[lang="ar"] .content, html[lang="ar"] .share-panel, html[lang="ar"] .contatore, html[lang="ar"] .coda-stato, html[lang="ar"] .avviso-pref { direction: rtl; }
         html[lang="ar"] .content li { padding-left: 0; padding-right: 12px; }
@@ -86,6 +86,10 @@
         .pdf-rtl .pdf-voce { padding-left: 0; padding-right: 15px; }
         .pdf-rtl .pdf-voce::before { left: auto; right: 2px; }
         .lingua-scelta.attiva { border-color: #007aff; background: #e6f4ff; font-weight: 700; }
+        .lingua-scelta, html[lang="ar"] .lingua-scelta { direction: ltr; text-align: left; }
+        .lingua-scelta .lingua-nome { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .lingua-scelta .lingua-sigla { font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; color: #52525b; text-align: center; min-width: 2.2em; }
+        .lingua-scelta .lingua-it { font-size: 0.9rem; color: #52525b; text-align: right; }
         .lingua-scelta svg { width: 33px; height: 22px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.15); flex-shrink: 0; }
         .nome-modifica { display: flex; gap: 4px; align-items: center; }
         .nome-input { flex: 1 1 auto; width: 0; min-width: 0; font-size: 0.9rem; padding: 4px 6px; border: 1px solid #c7c7cc; border-radius: 6px; box-sizing: border-box; }
@@ -413,14 +417,18 @@
             return s.charAt(0).toUpperCase() + s.slice(1);
         }
         // Scelta della lingua: la bandiera apre la finestra con le sei lingue
+        const NOMI_ITALIANO = { it: 'Italiano', en: 'Inglese', fr: 'Francese', es: 'Spagnolo', de: 'Tedesco', el: 'Greco', ar: 'Arabo', zh: 'Cinese' };
         function apriLingue() {
             const corpo = apriPannello(tx('Scegli la lingua', 'Choose the language', 'Choisissez la langue', 'Elige el idioma', 'Sprache wählen',"Επιλογή γλώσσας", "اختر اللغة",  '选择语言'));
             LINGUE.forEach(l => {
                 const b = document.createElement('button');
                 b.className = 'lingua-scelta' + (l === currentLang ? ' attiva' : '');
                 b.setAttribute('lang', l);
-                b.innerHTML = BANDIERE[l] + '<span></span>';
-                b.querySelector('span').textContent = NOMI_LINGUE[l];
+                // colonne: bandiera e nome nella lingua stessa | sigla | nome in italiano (a destra)
+                b.innerHTML = '<span class="lingua-nome">' + BANDIERE[l] + '<span lang="' + l + '"></span></span>'
+                    + '<span class="lingua-sigla" lang="en">' + l.toUpperCase() + '</span><span class="lingua-it" lang="it"></span>';
+                b.querySelector('.lingua-nome span').textContent = NOMI_LINGUE[l];
+                b.querySelector('.lingua-it').textContent = NOMI_ITALIANO[l];
                 b.onclick = () => cambiaLingua(l);
                 corpo.appendChild(b);
             });

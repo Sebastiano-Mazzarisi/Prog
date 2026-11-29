@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 29/11/2026 (C'è coda?: annulla la propria segnalazione)
+# Ultimo aggiornamento: 29/11/2026 (note by Mazzarisi visibili senza scorrere; QR con schermo sempre acceso)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -36,7 +36,10 @@
 #              processi in parallelo; poi i file si compongono unendo i pezzi.
 #              Confetto QRCode (dopo il PDF): pagina bianca a tutto schermo con il
 #              QR code della pagina al centro e il tasto "Esci" in alto a destra; tiene lo
-#              schermo acceso (i browser non permettono di alzare la luminosità).
+#              schermo acceso anche se è impostato lo spegnimento automatico (Wake Lock e, come
+#              riserva per iPhone/iPad, un video muto invisibile); i browser non permettono di
+#              alzare la luminosità. Aprendo "by Mazzarisi" la pagina scorre da sola fino a
+#              mostrare le note (almeno fino alla riga dei link) con due righe vuote in fondo.
 #              I confetti PDF e QRCode e il pulsante Condividi restano
 #              sempre sulla riga di "by Mazzarisi", anche quando le note sono aperte.
 #              Sotto il contatore tre pulsanti: Cerca (trova un piatto e le sue prossime date),
@@ -804,7 +807,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
     <meta name="twitter:card" content="summary">
     <style>
         body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f2f2f7; margin: 0; padding: 6px; color: #1c1c1e; overflow-x: hidden; }
-        .app-container { max-width: 500px; margin: 0 auto; }
+        .app-container { max-width: 500px; margin: 0 auto; padding-bottom: 2.4rem; }
         .header { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; position: sticky; top: 6px; z-index: 100; box-shadow: 0 2px 6px rgba(0,0,0,0.15); border-radius: 12px; margin-bottom: 10px; transition: background-color 0.3s ease, color 0.3s ease; }
         .header-pranzo { background-color: #007aff !important; color: white !important; }
         .header-cena { background-color: #d1b246 !important; color: #1c1c1e !important; }
@@ -1011,10 +1014,10 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             </div>
         </div>
         <div class="footer-row">
-        <details class="source-note"><summary>by Mazzarisi</summary>
+        <details class="source-note" id="note-mazzarisi"><summary>by Mazzarisi</summary>
             <p>Piatti del giorno in grassetto; alternative fisse in carattere normale. I riferimenti agli allergeni sono disponibili nei PDF originali.</p>
             <p>Daily dishes in bold; fixed alternatives in regular type. Allergen references are available in the original PDFs.</p>
-            <p><a href="Autunno/MENU_IMT_PRANZO_AUTUNNO_2026.pdf">PDF pranzo / Lunch</a> · <a href="Autunno/MENU_IMT_CENA_AUTUNNO_2026.pdf">PDF cena / Dinner</a> · <a href="menu-giornaliero-completo-autunno-2026.xlsx">Excel completo</a></p>
+            <p id="note-link"><a href="Autunno/MENU_IMT_PRANZO_AUTUNNO_2026.pdf">PDF pranzo / Lunch</a> · <a href="Autunno/MENU_IMT_CENA_AUTUNNO_2026.pdf">PDF cena / Dinner</a> · <a href="menu-giornaliero-completo-autunno-2026.xlsx">Excel completo</a></p>
             <p>Alternative: pagina 5 dei PDF autunnali. La sezione Frutta / Dessert riporta le alternative indicate. I refusi 2025 nelle date sono ricondotti alla decorrenza 2026.</p>
             <p>Voci della lettura / Reading voices: <a href="https://github.com/OHF-Voice/piper1-gpl">Piper</a> · Serena (<a href="https://huggingface.co/datasets/committa/serena-synthetic-it-27h">dataset serena-synthetic-it-27h</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · Cori (registrazioni <a href="https://librivox.org">LibriVox</a>, pubblico dominio / public domain).</p>
         </details>
@@ -1876,7 +1879,43 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         // QR code a tutto schermo su fondo bianco: schermo intero e schermo sempre acceso
         // (i browser non permettono alle pagine web di alzare la luminosità dello schermo)
-        let qrWakeLock = null;
+        let qrWakeLock = null, qrVideo = null;
+        const QR_VIDEO = 'data:video/mp4;base64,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';
+        function qrIos() { return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+        // tiene acceso lo schermo finché il QR code è visibile (anche se è impostato lo spegnimento automatico)
+        async function qrTieniAcceso() {
+            const ov = document.getElementById('qr-overlay');
+            if (ov.classList.contains('hidden') || document.visibilityState !== 'visible') return;
+            let ok = false;
+            try {
+                if (navigator.wakeLock && !qrWakeLock) {
+                    qrWakeLock = await navigator.wakeLock.request('screen');
+                    qrWakeLock.addEventListener('release', () => { qrWakeLock = null; });
+                }
+                ok = !!qrWakeLock;
+            } catch (e) {}
+            // riserva: un video muto e invisibile in ripetizione impedisce lo spegnimento
+            // (serve sui browser senza Wake Lock e sulle app salvate sulla Home dell'iPhone)
+            if (!ok || qrIos()) qrAvviaVideo();
+        }
+        function qrAvviaVideo() {
+            try {
+                if (!qrVideo) {
+                    qrVideo = document.createElement('video');
+                    qrVideo.setAttribute('playsinline', ''); qrVideo.setAttribute('muted', ''); qrVideo.setAttribute('aria-hidden', 'true');
+                    qrVideo.muted = true; qrVideo.loop = true; qrVideo.src = QR_VIDEO;
+                    qrVideo.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none;';
+                    document.body.appendChild(qrVideo);
+                }
+                const p = qrVideo.play(); if (p) p.catch(() => {});
+            } catch (e) {}
+        }
+        function qrLasciaSpegnere() {
+            if (qrWakeLock) { qrWakeLock.release().catch(() => {}); qrWakeLock = null; }
+            if (qrVideo) qrVideo.pause();
+        }
+        // tornando alla pagina (il blocco si perde quando la pagina è nascosta) lo si riprende
+        document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') qrTieniAcceso(); });
         async function apriQr(event) {
             if (event) event.stopPropagation();
             const box = document.getElementById('qr-grande');
@@ -1889,11 +1928,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             const ov = document.getElementById('qr-overlay');
             ov.classList.remove('hidden');
             document.body.style.overflow = 'hidden';
+            if (qrIos() || !navigator.wakeLock) qrAvviaVideo();   // subito, dentro il tocco
             try {
                 if (ov.requestFullscreen) await ov.requestFullscreen({ navigationUI: 'hide' });
                 else if (ov.webkitRequestFullscreen) ov.webkitRequestFullscreen();
             } catch (e) {}
-            try { if (navigator.wakeLock) qrWakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+            qrTieniAcceso();
         }
         function chiudiQr() {
             const ov = document.getElementById('qr-overlay');
@@ -1904,11 +1944,29 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 if (document.fullscreenElement) document.exitFullscreen();
                 else if (document.webkitFullscreenElement) document.webkitExitFullscreen();
             } catch (e) {}
-            if (qrWakeLock) { qrWakeLock.release().catch(() => {}); qrWakeLock = null; }
+            qrLasciaSpegnere();
         }
         // uscendo dallo schermo intero (tasto Esc o gesto indietro) si chiude anche il QR code
         document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) chiudiQr(); });
         document.addEventListener('webkitfullscreenchange', () => { if (!document.webkitFullscreenElement) chiudiQr(); });
+
+        // Aprendo "by Mazzarisi" la pagina scorre da sola: mostra le note fino in fondo più due righe
+        // vuote; se non ci stanno sullo schermo, almeno fino alla riga dei link (compresa).
+        document.getElementById('note-mazzarisi').addEventListener('toggle', function () {
+            if (!this.open) return;
+            const det = this;
+            requestAnimationFrame(() => {
+                const riga = parseFloat(getComputedStyle(det).lineHeight) || 18;
+                const testa = document.getElementById('main-header').getBoundingClientRect().bottom;
+                const r = det.getBoundingClientRect();
+                const fineTutto = r.bottom + 2 * riga;
+                const fineLink = document.getElementById('note-link').getBoundingClientRect().bottom + 2 * riga;
+                const spazio = window.innerHeight - Math.max(0, testa);
+                const bersaglio = (fineTutto - r.top <= spazio) ? fineTutto : fineLink;
+                const sposta = bersaglio - window.innerHeight;
+                if (sposta > 0) window.scrollBy({ top: sposta, behavior: 'smooth' });
+            });
+        });
 
         // ---- Cerca, Preferiti, Settimana ----
         // Un piatto è identificato dal nome italiano (minuscolo, senza accenti); i preferiti

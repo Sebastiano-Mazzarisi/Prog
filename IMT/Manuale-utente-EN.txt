@@ -47,7 +47,7 @@ Dessert.
 At the bottom of the page:
 - on the left, "by Mazzarisi": tap it to open the notes, with allergen
   information in the canteen's original PDFs, links to those PDFs and
-  to the full Excel file, and the credits for the voices;
+  to the full Excel file, and the credits for the voices (the page scrolls by itself to show them);
 - on the right, on the same line, the PDF and QRCode ovals and the
   share icon; they stay there even when the notes
   are open.
@@ -192,7 +192,8 @@ At the bottom of the page:
 - At the bottom of the page, tap the QRCode oval. The page turns all
   white, with a large QR code of the menu in the middle: anyone who
   points their camera at it opens the page on their own phone.
-- The screen stays on while the QR code is shown. The brightness cannot
+- The screen stays on while the QR code is shown, even if automatic
+  screen-off is set on the device. The brightness cannot
   be raised by a web page: if needed, turn it up by hand (on iPhone from
   Control Centre).
 - "Exit" at the top right goes back to the menu; on a computer the Esc

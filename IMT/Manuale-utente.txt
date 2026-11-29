@@ -49,7 +49,8 @@ Poi le quattro portate: Primi, Secondi, Contorni, Frutta / Dessert.
 In fondo alla pagina:
 - a sinistra "by Mazzarisi": toccandolo si aprono le note, cioè gli
   allergeni nei PDF originali della mensa, i link ai PDF e all'Excel
-  completo e i crediti delle voci;
+  completo e i crediti delle voci (la pagina scorre da sola per
+  mostrarle);
 - a destra, sulla stessa riga, gli ovali PDF e QRCode e il segno di
   condivisione; restano lì anche quando le note
   sono aperte.
@@ -198,7 +199,8 @@ In fondo alla pagina:
 - In fondo alla pagina toccare l'ovale QRCode. La pagina diventa tutta
   bianca, con al centro il QR code grande del menu: chi lo inquadra con
   la fotocamera apre la pagina sul proprio telefono.
-- Lo schermo resta acceso finché il QR code è visibile. La luminosità
+- Lo schermo resta acceso finché il QR code è visibile, anche se sul
+  dispositivo è impostato lo spegnimento automatico. La luminosità
   invece non si può alzare da una pagina web: se serve, alzarla a mano
   (sull'iPhone dal Centro di Controllo).
 - "Esci" in alto a destra torna al menu; sul computer va bene

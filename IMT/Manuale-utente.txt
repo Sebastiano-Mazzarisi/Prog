@@ -170,15 +170,26 @@ In fondo alla pagina:
 
 12. MENU IN PDF: LEGGERE E STAMPARE
 
-- In fondo alla pagina toccare l'ovale PDF. Si apre il file PDF del
-  pasto che si sta guardando, un foglio A4 verticale. Da lì, con il
+- In fondo alla pagina toccare l'ovale PDF e scegliere il foglio:
+  - QRCode: l'avviso da affiggere all'ingresso della mensa, con una
+    riga in italiano, inglese, francese, spagnolo, tedesco e cinese e
+    il QR code di 5 cm al centro del foglio (per avere davvero 5 cm,
+    stampare a grandezza reale, 100%);
+  - Giorno: il menu del pasto che si sta guardando (descritto qui
+    sotto);
+  - Settimana: tutto il menu della settimana del pasto che si sta
+    guardando, nella lingua impostata, su un solo foglio A4: una
+    tabella con i giorni da lunedì a domenica e i piatti del giorno di
+    pranzo e cena, divisi per portata; in fondo le alternative fisse
+    di tutti i giorni e il QR code della pagina.
+- Si apre il file PDF scelto, un foglio A4 verticale. Da lì, con il
   tasto Condividi del telefono o del browser, lo si può inviare,
   salvare (sull'iPhone: Salva su File) o stampare.
 - Sull'iPhone, se il menu è salvato sulla Home, il foglio compare
   invece dentro la pagina, con due tasti in alto: "Condividi / Stampa"
   apre il pannello Condividi dell'iPhone (da lì Stampa, Salva su File,
   WhatsApp...), "Esci" torna al menu.
-- Il foglio è sempre in italiano e in inglese:
+- Il foglio Giorno è sempre in italiano e in inglese:
   - in alto titolo e data in tutte e due le lingue, per esempio
     "IMT - PRANZO | LUNCH";
   - per ogni portata una tabella con l'italiano a sinistra e l'inglese
@@ -191,7 +202,7 @@ In fondo alla pagina:
     sceglie la stampante oppure "Salva come PDF" (sull'iPhone: Stampa,
     poi Condividi e Salva su File);
   - "Esci" torna al menu; sul computer va bene anche il tasto Esc.
-- Il menu esce sempre su una sola pagina A4.
+- Ogni foglio esce sempre su una sola pagina A4.
 
 
 13. MOSTRARE IL QR CODE

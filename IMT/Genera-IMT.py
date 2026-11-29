@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 29/11/2026 (note by Mazzarisi visibili senza scorrere; QR con schermo sempre acceso)
+# Ultimo aggiornamento: 29/11/2026 (PDF: scelta tra QRCode, Giorno e Settimana)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -26,8 +26,15 @@
 #              Confetto PDF in basso a destra: mostra il pasto su un foglio A4
 #              verticale con i tasti "Stampa / Salva PDF" ed "Esci"; in fondo al foglio
 #              un QR code di 4 cm che porta alla pagina (serve  pip install qrcode).
+#              Toccando PDF si sceglie: QRCode (avviso A4 da affiggere all'ingresso della mensa,
+#              una riga in italiano, inglese, francese, spagnolo, tedesco e cinese e il QR code
+#              di 5 cm al centro del foglio), Giorno (il foglio del pasto, come prima) o
+#              Settimana (tutto il menu della settimana del pasto mostrato, nella lingua
+#              impostata, su un A4 verticale: tabella giorni x pranzo/cena con i piatti del
+#              giorno, le alternative fisse in fondo e il testo che si adatta da solo al foglio).
 #              Crea anche i veri file PDF dei pasti (cartella pdf, uno per pasto) con
-#              Playwright/Chromium: il confetto PDF apre il file del pasto, che funziona
+#              Playwright/Chromium, quello dell'avviso QRCode e quelli di ogni settimana in
+#              italiano e in inglese: il confetto PDF apre il file scelto, che funziona
 #              anche su iPhone/iPad (lì la stampa dalla pagina non va). Senza connessione
 #              o senza Playwright il confetto mostra il foglio dentro la pagina.
 #              Alla partenza cancella tutti i vecchi MP3 non più usati; crea solo
@@ -515,7 +522,40 @@ def assegna_pdf(blocks, impronta_modello):
         block['pdf'] = f"{CARTELLA_PDF}/{block['date']}-{block['type'].lower()}-{impronta}.pdf"
 
 
-def genera_pdf(base, file_html, blocks):
+def lunedi_di(data_iso):
+    """Data ISO del lunedì della settimana di data_iso."""
+    from datetime import date, timedelta
+    d = date.fromisoformat(data_iso)
+    return (d - timedelta(days=d.weekday())).isoformat()
+
+
+def assegna_pdf_extra(blocks, impronta_pagina):
+    """PDF in più: l'avviso con il QR code e il menu di ogni settimana in italiano e in inglese.
+    Il nome contiene un'impronta della pagina (e dei piatti della settimana): cambiano insieme."""
+    extra = {'qr': f"{CARTELLA_PDF}/avviso-qrcode-{impronta_pagina[:10]}.pdf", 'settimane': {}}
+    settimane = {}
+    for b in blocks:
+        settimane.setdefault(lunedi_di(b['date']), []).append(b)
+    for lun, pasti in sorted(settimane.items()):
+        dati = json.dumps([[p.get(c) for c in sorted(p) if c not in ('audio', 'pdf')] for p in pasti], ensure_ascii=False)
+        for lingua in ('it', 'en'):
+            imp = hashlib.sha1((dati + impronta_pagina + lingua).encode('utf-8')).hexdigest()[:10]
+            extra['settimane'][f'{lun}|{lingua}'] = f"{CARTELLA_PDF}/settimana-{lun}-{lingua}-{imp}.pdf"
+    return extra
+
+
+def lavori_pdf(blocks, extra):
+    """Elenco dei PDF da stampare: (percorso, funzione della pagina da chiamare, argomenti)."""
+    lavori = [(b['pdf'], 'giorno', [b['date'], b['type']]) for b in blocks if b.get('pdf')]
+    if extra.get('qr'):
+        lavori.append((extra['qr'], 'qr', []))
+    for chiave, percorso in extra.get('settimane', {}).items():
+        lun, lingua = chiave.split('|')
+        lavori.append((percorso, 'settimana', [lun, lingua]))
+    return lavori
+
+
+def genera_pdf(base, file_html, lavori):
     """Crea i veri file PDF dei pasti (uno per pasto) con lo stesso foglio A4 della
     pagina, stampato da Chromium tramite Playwright. Serve perché su iPhone/iPad la
     stampa dalla pagina (window.print) non funziona, soprattutto con l'app sulla Home;
@@ -526,11 +566,11 @@ def genera_pdf(base, file_html, blocks):
     cartella.mkdir(exist_ok=True)
     for p in cartella.glob('*.pdf.tmp'):   # resti di un'esecuzione interrotta
         p.unlink()
-    usati = {Path(b['pdf']).name for b in blocks if b.get('pdf')}
+    usati = {Path(percorso).name for percorso, _, _ in lavori}
     vecchi = [p for p in cartella.glob('*.pdf') if p.name not in usati]
     for p in vecchi:
         p.unlink()
-    da_fare = [b for b in blocks if b.get('pdf') and not (base / b['pdf']).exists()]
+    da_fare = [l for l in lavori if not (base / l[0]).exists()]
     if not da_fare:
         print(f'PDF: {len(usati)} file già pronti, {len(vecchi)} vecchi cancellati.')
         return True
@@ -549,12 +589,17 @@ def genera_pdf(base, file_html, blocks):
             pagina.route('**/*', lambda r: r.continue_() if r.request.url.startswith('file:') else r.abort())
             pagina.goto(Path(file_html).resolve().as_uri())
             pagina.wait_for_function('typeof menuData !== "undefined" && typeof apriPdf === "function"')
-            for n, block in enumerate(da_fare, 1):
-                pagina.evaluate("""([d, t]) => {
-                    currentIndex = menuData.findIndex(m => m.date === d && m.type === t);
-                    apriPdf();
-                }""", [block['date'], block['type']])
-                finale = base / block['pdf']
+            for n, (percorso, tipo, argomenti) in enumerate(da_fare, 1):
+                if tipo == 'giorno':
+                    pagina.evaluate("""([d, t]) => {
+                        currentIndex = menuData.findIndex(m => m.date === d && m.type === t);
+                        apriPdf();
+                    }""", argomenti)
+                elif tipo == 'qr':
+                    pagina.evaluate('apriFoglioQr()')
+                else:
+                    pagina.evaluate('([l, g]) => apriFoglioSettimana(l, g)', argomenti)
+                finale = base / percorso
                 provvisorio = finale.with_name(finale.name + '.tmp')
                 pagina.pdf(path=str(provvisorio), format='A4', print_background=True, prefer_css_page_size=True,
                            margin={'top': '0', 'right': '0', 'bottom': '0', 'left': '0'})
@@ -887,6 +932,41 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .pdf-piede { border-top: 1px solid #d1d1d6; padding-top: 10px; font-size: 13px; color: #52525b; display: flex; justify-content: space-between; gap: 16px; }
         .pdf-qr { display: flex; justify-content: center; margin-bottom: 10px; }
         .pdf-qr svg { width: 4cm; height: 4cm; display: block; }
+        .pdf-scelta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; margin-bottom: 8px; border: 1px solid #b3d7ff; border-radius: 12px; background: #e6f4ff; color: #1c1c1e; text-align: left; cursor: pointer; font-size: 0.95rem; }
+        .pdf-scelta:hover { background: #cce6ff; }
+        .pdf-scelta-icona { flex-shrink: 0; width: 34px; height: 34px; border-radius: 9px; background: #007aff; color: white; display: flex; align-items: center; justify-content: center; }
+        .pdf-scelta b { display: block; font-size: 1.02rem; color: #0056b3; }
+        .pdf-scelta span.pdf-scelta-desc { display: block; font-size: 0.82rem; color: #52525b; margin-top: 1px; }
+        .pdf-foglio.pdf-qrfoglio { padding: 0; display: block; position: relative; overflow: hidden; }
+        .pdf-qr-banda { position: absolute; left: 0; width: 100%; height: 14px; background: #007aff; }
+        .pdf-qr-titolo { position: absolute; left: 56px; right: 56px; top: 50px; text-align: center; }
+        .pdf-qr-titolo b { display: block; font-size: 44px; font-weight: 800; letter-spacing: 0.04em; color: #007aff; }
+        .pdf-qr-titolo span { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #52525b; }
+        .pdf-qr-righe { position: absolute; left: 56px; right: 56px; display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
+        .pdf-qr-lingua { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #6b6b70; margin-bottom: 4px; }
+        .pdf-qr-frase { font-size: 28px; font-weight: 600; line-height: 1.2; }
+        .pdf-qr-box { position: absolute; left: 279px; top: 443px; width: 236px; height: 236px; box-sizing: border-box; padding: 22px; background: white; border: 3px solid #007aff; border-radius: 18px; }
+        .pdf-qr-box svg { width: 189px; height: 189px; display: block; }
+        .pdf-qr-freccia { position: absolute; left: 381px; width: 32px; height: 24px; color: #007aff; }
+        .pdf-qr-piede { position: absolute; left: 56px; right: 56px; bottom: 44px; display: flex; justify-content: space-between; border-top: 1px solid #d1d1d6; padding-top: 12px; font-size: 13px; color: #52525b; }
+        .pdf-foglio.pdf-settfoglio { padding: 40px 40px 34px; }
+        .pdf-testa.pdf-sett-testa { padding: 14px 20px; }
+        .pdf-sett-testa .pdf-tipo { font-size: 28px; }
+        .pdf-sett-testa .pdf-data { font-size: 17px; margin-top: 4px; }
+        .pdf-sett-corpo { flex: 1; min-height: 0; overflow: hidden; margin-top: 14px; }
+        .pdf-sett { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; line-height: 1.28; }
+        .pdf-sett th { padding: 6px 8px; font-size: 15px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid rgba(0,0,0,0.55); }
+        .pdf-sett th.pdf-sett-vuota { width: 12%; background: #e6f4ff; }
+        .pdf-sett th.pdf-sett-pranzo { background: #007aff; color: white; }
+        .pdf-sett th.pdf-sett-cena { background: #d1b246; color: #1c1c1e; }
+        .pdf-sett td { border: 1px solid #b8b8be; padding: 4px 7px; vertical-align: middle; }
+        .pdf-sett td.pdf-sett-giorno { text-align: center; font-weight: 700; background: #f2f8ff; color: #0056b3; line-height: 1.2; }
+        .pdf-sett td.pdf-sett-giorno span { display: block; font-weight: 500; font-size: 0.85em; color: #3a3a3c; }
+        .pdf-sett-riga { margin: 1px 0 2px; }
+        .pdf-sett-port { font-size: 0.68em; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: #0056b3; margin-right: 3px; }
+        .pdf-sett-fissi { display: flex; gap: 16px; align-items: center; margin: 12px 0 10px; font-size: 12.5px; line-height: 1.4; color: #3a3a3c; }
+        .pdf-sett-fissi b { color: #1c1c1e; }
+        .pdf-sett-fissi svg { width: 2.2cm; height: 2.2cm; flex-shrink: 0; display: block; }
         @media print {
             @page { size: A4 portrait; margin: 0; }
             html, body { background: white !important; margin: 0 !important; padding: 0 !important; }
@@ -1785,27 +1865,183 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             const app = navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
             return ios && app;
         }
-        let filePdf = null;
-        function preparaFilePdf(meal) {
+        // PDF veri in più creati dallo script: avviso con il QR code e menu di ogni settimana (it/en)
+        const PDF_EXTRA = __PDF_EXTRA__;
+        let filePdf = null, filePdfTurno = 0;
+        function preparaFilePdf(url, nome) {
             filePdf = null;
-            if (!(PDF_DISPONIBILI && meal && meal.pdf && navigator.onLine !== false)) return;
-            const nome = `Menu-IMT-${meal.date}-${meal.type.toLowerCase()}.pdf`;
-            fetch(meal.pdf).then(r => r.ok ? r.blob() : null).then(b => {
-                if (b && menuData[currentIndex] === meal) filePdf = new File([b], nome, { type: 'application/pdf' });
+            const turno = ++filePdfTurno;
+            if (!(PDF_DISPONIBILI && url && navigator.onLine !== false)) return;
+            fetch(url).then(r => r.ok ? r.blob() : null).then(b => {
+                if (b && turno === filePdfTurno) filePdf = new File([b], nome, { type: 'application/pdf' });
             }).catch(() => {});
         }
-
-        function menuPdf() {
-            const meal = menuData[currentIndex];
-            if (appIos()) { apriPdf(); preparaFilePdf(meal); return; }
-            if (PDF_DISPONIBILI && meal && meal.pdf && navigator.onLine !== false && location.protocol.startsWith('http')) {
+        // apre il vero file PDF se c'è (o lo prepara per Condividi sull'iPhone), altrimenti il foglio nella pagina
+        function pdfFileOFoglio(url, nome, apriFoglio) {
+            chiudiPannello();
+            if (appIos()) { apriFoglio(); preparaFilePdf(url, nome); return; }
+            if (PDF_DISPONIBILI && url && navigator.onLine !== false && location.protocol.startsWith('http')) {
                 const a = document.createElement('a');
-                a.href = meal.pdf; a.target = '_blank'; a.rel = 'noopener';
+                a.href = url; a.target = '_blank'; a.rel = 'noopener';
                 document.body.appendChild(a); a.click(); a.remove();
                 return;
             }
-            apriPdf();
+            apriFoglio();
         }
+
+        // Tocco su PDF: si sceglie tra QRCode, Giorno e Settimana
+        function menuPdf() {
+            const it = currentLang === 'it';
+            const corpo = apriPannello(it ? 'Quale PDF vuoi?' : 'Which PDF do you want?');
+            const lun = isoDi(lunediDi(menuData[currentIndex].date));
+            const scelte = [
+                ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>',
+                 it ? 'QRCode' : 'QR code',
+                 it ? 'Avviso da affiggere, con il QR code della pagina in sei lingue' : 'Notice to put up, with the page QR code in six languages',
+                 () => pdfFileOFoglio(PDF_EXTRA.qr, 'Menu-IMT-QRCode.pdf', apriFoglioQr)],
+                ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+                 it ? 'Giorno' : 'Day',
+                 (it ? 'Il menu di questo pasto: ' : 'This meal: ') + dataBreve(currentIndex),
+                 () => { const meal = menuData[currentIndex]; pdfFileOFoglio(meal.pdf, `Menu-IMT-${meal.date}-${meal.type.toLowerCase()}.pdf`, apriPdf); }],
+                ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
+                 it ? 'Settimana' : 'Week',
+                 (it ? 'Tutto il menu della settimana, in italiano: ' : 'The whole week, in English: ') + intervalloSettimana(lun, currentLang),
+                 () => pdfFileOFoglio(PDF_EXTRA.settimane[lun + '|' + currentLang], `Menu-IMT-settimana-${lun}-${currentLang}.pdf`, () => apriFoglioSettimana(lun, currentLang))]
+            ];
+            scelte.forEach(([icona, titolo, desc, azione]) => {
+                const b = document.createElement('button'); b.className = 'pdf-scelta';
+                b.innerHTML = `<span class="pdf-scelta-icona">${icona}</span><span><b></b><span class="pdf-scelta-desc"></span></span>`;
+                b.querySelector('b').textContent = titolo;
+                b.querySelector('.pdf-scelta-desc').textContent = desc;
+                b.onclick = azione;
+                corpo.appendChild(b);
+            });
+        }
+
+        // mostra un foglio A4 nella pagina (contenuto, classe del foglio) con i tasti Stampa ed Esci
+        function mostraFoglioPdf(html, classe) {
+            const isIt = currentLang === 'it';
+            const foglio = document.getElementById('pdf-foglio');
+            foglio.className = 'pdf-foglio' + (classe ? ' ' + classe : '');
+            foglio.style.removeProperty('--pdf-fs');
+            foglio.innerHTML = html;
+            document.getElementById('pdf-stampa').textContent = appIos()
+                ? (isIt ? 'Condividi / Stampa' : 'Share / Print')
+                : (isIt ? 'Stampa / Salva PDF' : 'Print / Save PDF');
+            document.getElementById('pdf-esci').textContent = isIt ? 'Esci' : 'Exit';
+            document.getElementById('pdf-overlay').classList.remove('hidden');
+            document.body.classList.add('stampa-pdf');
+            document.body.style.overflow = 'hidden';
+            scalaPdf();
+        }
+
+        // Foglio QRCode: avviso per l'ingresso della mensa, QR code di 5 cm al centro del foglio
+        function apriFoglioQr() {
+            const qr = document.getElementById('pdf-qr').innerHTML.trim();
+            const riga = (lingua, frase, cinese) => `<div><div class="pdf-qr-lingua">${lingua}</div><div class="pdf-qr-frase"${cinese ? ' lang="zh"' : ''}>${frase}</div></div>`;
+            const freccia = d => `<svg width="32" height="24" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
+            mostraFoglioPdf(
+                '<div class="pdf-qr-banda" style="top: 0"></div><div class="pdf-qr-banda" style="bottom: 0"></div>' +
+                '<div class="pdf-qr-titolo"><b>IMT · MENU</b><span>Mensa · Canteen</span></div>' +
+                '<div class="pdf-qr-righe" style="top: 178px">' +
+                    riga('Italiano', 'Menu della mensa: inquadra il QR code') +
+                    riga('English', 'Canteen menu: scan the QR code') +
+                    riga('Français', 'Menu de la cantine : scannez le QR code') + '</div>' +
+                `<div class="pdf-qr-freccia" style="top: 404px">${freccia('M4 6l12 12L28 6')}</div>` +
+                `<div class="pdf-qr-box">${qr}</div>` +
+                `<div class="pdf-qr-freccia" style="top: 695px">${freccia('M4 18L16 6l12 12')}</div>` +
+                '<div class="pdf-qr-righe" style="top: 745px">' +
+                    riga('Español', 'Menú del comedor: escanea el código QR') +
+                    riga('Deutsch', 'Speiseplan der Mensa: QR-Code scannen') +
+                    riga('中文', '食堂菜单：请扫描二维码', true) + '</div>' +
+                `<div class="pdf-qr-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`,
+                'pdf-qrfoglio');
+        }
+
+        // Foglio Settimana: da lunedì a domenica, pranzo e cena, nella lingua scelta; il testo si
+        // rimpicciolisce da solo quanto basta perché tutto stia su un solo foglio A4
+        function intervalloSettimana(lunIso, lingua) {
+            const loc = lingua === 'it' ? 'it-IT' : 'en-GB';
+            const a = new Date(lunIso + 'T12:00:00'), b = new Date(a); b.setDate(b.getDate() + 6);
+            return a.toLocaleDateString(loc, { day: 'numeric', month: 'long' }) + ' – ' + b.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' });
+        }
+        function apriFoglioSettimana(lunIso, lingua) {
+            lingua = lingua || currentLang;
+            const it = lingua === 'it', loc = it ? 'it-IT' : 'en-GB';
+            const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+            const etichette = it ? { Primi: 'Primi', Secondi: 'Secondi', Contorno: 'Contorni', Frutta: 'Dessert' }
+                                 : { Primi: 'First', Secondi: 'Main', Contorno: 'Sides', Frutta: 'Dessert' };
+            const giorni = [...Array(7)].map((_, k) => { const d = new Date(lunIso + 'T12:00:00'); d.setDate(d.getDate() + k); return d; });
+            const pastiSett = [];
+            let righe = '';
+            giorni.forEach(d => {
+                const iso = isoDi(d);
+                const nomeG = d.toLocaleDateString(loc, { weekday: 'short' });
+                righe += `<tr><td class="pdf-sett-giorno">${esc(nomeG.charAt(0).toUpperCase() + nomeG.slice(1))}<span>${esc(d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }))}</span></td>`;
+                ['pranzo', 'cena'].forEach(tipo => {
+                    const meal = menuData.find(m => m.date === iso && m.type.toLowerCase() === tipo);
+                    if (!meal) { righe += '<td style="text-align: center">—</td>'; return; }
+                    pastiSett.push(meal);
+                    let cella = '';
+                    PORTATE_DATI.forEach(p => {
+                        const base = meal[p + '_it'] || [], trad = meal[p + '_' + lingua] || base;
+                        const piatti = base.map((h, k) => /<(strong|b)>/i.test(h) ? bellaMaiuscola(testoPiatto(trad[k] || h)) : null).filter(Boolean);
+                        if (piatti.length) cella += `<div class="pdf-sett-riga"><span class="pdf-sett-port">${etichette[p]}</span>${piatti.map(esc).join(' · ')}</div>`;
+                    });
+                    righe += `<td>${cella || (it ? 'solo alternative fisse' : 'fixed alternatives only')}</td>`;
+                });
+                righe += '</tr>';
+            });
+            // alternative fisse: i piatti normali (non in grassetto) presenti in tutti i pasti della settimana
+            let fissi = [];
+            if (pastiSett.length) {
+                const conta = new Map();
+                pastiSett.forEach(meal => {
+                    const visti = new Set();
+                    PORTATE_DATI.forEach(p => {
+                        const base = meal[p + '_it'] || [], trad = meal[p + '_' + lingua] || base;
+                        base.forEach((h, k) => {
+                            if (/<(strong|b)>/i.test(h)) return;
+                            const c = chiavePiatto(h);
+                            if (visti.has(c)) return;
+                            visti.add(c);
+                            const v = conta.get(c) || { n: 0, nome: bellaMaiuscola(testoPiatto(trad[k] || h)) };
+                            v.n++; conta.set(c, v);
+                        });
+                    });
+                });
+                fissi = [...conta.values()].filter(v => v.n === pastiSett.length).map(v => v.nome);
+            }
+            const qr = document.getElementById('pdf-qr').innerHTML.trim();
+            mostraFoglioPdf(
+                `<div class="pdf-testa pdf-sett-testa"><div class="pdf-tipo">IMT - ${it ? 'MENU DELLA SETTIMANA' : 'WEEKLY MENU'}</div>` +
+                `<div class="pdf-data">${esc(intervalloSettimana(lunIso, lingua))}</div></div>` +
+                `<div class="pdf-sett-corpo"><table class="pdf-sett"><thead><tr><th class="pdf-sett-vuota"></th>` +
+                `<th class="pdf-sett-pranzo">${it ? 'Pranzo' : 'Lunch'}</th><th class="pdf-sett-cena">${it ? 'Cena' : 'Dinner'}</th></tr></thead>` +
+                `<tbody>${righe}</tbody></table></div>` +
+                `<div class="pdf-sett-fissi"><div>` +
+                (fissi.length ? `<b>${it ? 'Tutti i giorni anche:' : 'Also available every day:'}</b> ${fissi.map(esc).join(' · ')}. ` : '') +
+                (it ? 'In tabella i piatti del giorno. Menu sempre aggiornato, lettura vocale e altre lingue: inquadra il QR code.'
+                    : 'The table shows the daily dishes. Always up-to-date menu, read-aloud and other languages: scan the QR code.') +
+                `</div>${qr}</div>` +
+                `<div class="pdf-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`,
+                'pdf-settfoglio');
+            adattaFoglioPdf();
+        }
+        // riduce il testo della tabella finché tutto sta nel foglio (anche nei PDF creati dallo script)
+        function adattaFoglioPdf() {
+            const foglio = document.getElementById('pdf-foglio');
+            const corpo = foglio.querySelector('.pdf-sett-corpo');
+            const tab = foglio.querySelector('.pdf-sett');
+            if (!corpo || !tab) return;
+            let fs = 15;
+            tab.style.fontSize = fs + 'px';
+            while (tab.offsetHeight > corpo.clientHeight + 1 && fs > 8) {
+                fs -= 0.5;
+                tab.style.fontSize = fs + 'px';
+            }
+        }
+
 
         function apriPdf() {
 
@@ -1830,20 +2066,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             });
             const cena = meal.type.toLowerCase() !== 'pranzo';
             const qr = document.getElementById('pdf-qr').innerHTML.trim();
-            document.getElementById('pdf-foglio').innerHTML =
+            mostraFoglioPdf(
                 `<div class="pdf-testa${cena ? ' cena' : ''}"><div class="pdf-tipo">IMT - ${meal.meal_type_it}<span class="pdf-sep">|</span><span class="pdf-en">${meal.meal_type_en}</span></div>` +
                 `<div class="pdf-data">${meal.date_it}<span class="pdf-sep">|</span><span class="pdf-en">${meal.date_en}</span></div></div>` +
                 `<div class="pdf-corpo">${corpo}</div>` +
                 (qr ? `<div class="pdf-qr">${qr}</div>` : '') +
-                `<div class="pdf-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`;
-            document.getElementById('pdf-stampa').textContent = appIos()
-                ? (isIt ? 'Condividi / Stampa' : 'Share / Print')
-                : (isIt ? 'Stampa / Salva PDF' : 'Print / Save PDF');
-            document.getElementById('pdf-esci').textContent = isIt ? 'Esci' : 'Exit';
-            document.getElementById('pdf-overlay').classList.remove('hidden');
-            document.body.classList.add('stampa-pdf');
-            document.body.style.overflow = 'hidden';
-            scalaPdf();
+                `<div class="pdf-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`, '');
         }
 
         function scalaPdf() {
@@ -2293,6 +2521,8 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
     # resto della pagina non costringono a rifare e ricaricare tutti i 182 PDF)
     righe_foglio = [r for r in html_template.splitlines() if 'pdf' in r.lower() or 'qr' in r.lower()]
     assegna_pdf(blocks, hashlib.sha1(('\n'.join(righe_foglio) + PAGINA_URL).encode('utf-8')).hexdigest())
+    # avviso QR e settimane: l'impronta segue tutta la pagina (sono pochi file, rifarli costa poco)
+    pdf_extra = assegna_pdf_extra(blocks, hashlib.sha1((html_template + PAGINA_URL).encode('utf-8')).hexdigest())
 
     contatore_url = CONTATORE_URL.strip().rstrip('/')
     html_code = (html_template.replace('__CONTATORE_URL__', contatore_url)
@@ -2302,13 +2532,14 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                  .replace('__MANUALE_EN__', 'Manuale-EN.mp3?v=' + impronte_manuale.get('en', '0'))
                  .replace('__PAGINA_URL__', PAGINA_URL)
                  .replace('__CARTELLA_URL__', CARTELLA_URL)
+                 .replace('__PDF_EXTRA__', json.dumps(pdf_extra))
                  .replace('__JSON_DATA__', json.dumps(blocks)))
 
     # prima scrittura (serve a Playwright per stampare i fogli), poi la versione
     # definitiva che dice alla pagina se i PDF sono pronti
     with open(file_output, 'w', encoding='utf-8') as f:
         f.write(html_code.replace('__PDF_DISPONIBILI__', 'false'))
-    pdf_pronti = genera_pdf(base, file_output, blocks)
+    pdf_pronti = genera_pdf(base, file_output, lavori_pdf(blocks, pdf_extra))
     with open(file_output, 'w', encoding='utf-8') as f:
         f.write(html_code.replace('__PDF_DISPONIBILI__', 'true' if pdf_pronti else 'false'))
 

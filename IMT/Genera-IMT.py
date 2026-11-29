@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 29/11/2026 (otto lingue: aggiunti greco e arabo)
+# Ultimo aggiornamento: 29/11/2026 (tocco sul titolo: torna al pasto di oggi)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -71,6 +71,7 @@
 #              Settimana esistono in tutte le lingue. Nelle regole Firebase il ramo lingua deve
 #              accettare it, en, fr, es, de, el, ar, zh.
 #              VOCI: VOCI_ATTIVE = False disattiva la lettura vocale (nessun MP3 usato o creato).
+#              Toccando il titolo (IMT - PRANZO / CENA) si torna al pasto di oggi.
 # File di input: menu-giornaliero-completo-autunno-2026.xlsx
 # File di output: Menu-IMT.html, cartella pdf, menu_siri.json, manifest.webmanifest, sw.js, icone IMT-*
 # Parametri: --input FILE.xlsx, --traduci (traduzione online facoltativa),
@@ -1185,7 +1186,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             <div class="header-side">
                 <button id="btn-prev" aria-label="Pasto precedente / Previous meal" onclick="navigate(-1)">&#9664;</button>
             </div>
-            <div class="header-center" onclick="speakMenu(event)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();speakMenu(event);}" aria-label="Ascolta o interrompi il menu / Play or stop menu" title="Ascolta o interrompi / Play or stop">
+            <div class="header-center" onclick="titoloClic(event)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();titoloClic(event);}" aria-label="Vai a oggi / Go to today" title="Vai a oggi / Go to today">
                 <div class="header-top" id="meal-type">IMT - Menu</div>
                 <h1 id="meal-date">Caricamento...</h1>
             </div>
@@ -1567,7 +1568,22 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         function goToToday() {
             if (isAnimating) return;
             const index = getInitialMealIndex();
-            renderMeal(index, null);
+            if (index === currentIndex) return;
+            renderMeal(index, index > currentIndex ? 'next' : 'prev');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Tocco sul titolo (IMT - PRANZO / CENA): torna al pasto di oggi (pranzo fino alle 15,
+        // poi cena). Con la lettura vocale attiva, il tocco sull'altoparlante legge il menu.
+        function titoloClic(event) {
+            event.stopPropagation();
+            if (VOCI_ATTIVE && event.target && event.target.closest && event.target.closest('.altoparlante')) { speakMenu(event); return; }
+            goToToday();
+        }
+        function aggiornaTitoloOggi() {
+            const hc = document.querySelector('.header-center');
+            const testo = tx('Vai a oggi', 'Go to today', "Aller à aujourd'hui", 'Ir a hoy', 'Zu heute', 'Μετάβαση στο σήμερα', 'الانتقال إلى اليوم', '回到今天');
+            hc.title = testo; hc.setAttribute('aria-label', testo);
         }
 
         window.addEventListener('keydown', function(e) {
@@ -2759,7 +2775,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             // lingua: quella della sessione, altrimenti quella usata l'ultima volta su questo dispositivo
             const linguaIniziale = sessionStorage.getItem('savedLang') || leggiLingua();
             if (LINGUE.includes(linguaIniziale)) currentLang = linguaIniziale;
-            if (!VOCI_ATTIVE) { const hc = document.querySelector('.header-center'); hc.removeAttribute('role'); hc.removeAttribute('tabindex'); hc.removeAttribute('title'); hc.removeAttribute('aria-label'); hc.style.cursor = 'default'; }
+            aggiornaTitoloOggi();
             let animToPlay = null;
             if (sessionStorage.getItem('justToggled')) { animToPlay = 'lang'; sessionStorage.removeItem('justToggled'); }
             let startIdx = getInitialMealIndex();

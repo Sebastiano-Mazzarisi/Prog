@@ -66,6 +66,8 @@ In fondo alla pagina:
   sinistra per andare avanti, da sinistra verso destra per tornare
   indietro.
 - Sul computer si possono usare i tasti freccia sinistra e destra.
+- Toccando il titolo (per esempio "IMT - PRANZO") si torna subito al
+  pasto di oggi: il pranzo fino alle 15, poi la cena.
 - Per aggiornare la pagina, quando si è in cima, trascinare il dito
   verso il basso. Si resta sullo stesso pasto e nella stessa lingua.
 
@@ -88,8 +90,7 @@ In fondo alla pagina:
 
 6. ASCOLTARE IL MENU
 
-- Per ora la lettura ad alta voce del menu è disattivata: toccando il
-  titolo non succede nulla. Così la pagina è più leggera e non scarica
+- Per ora la lettura ad alta voce del menu è disattivata. Così la pagina è più leggera e non scarica
   file audio.
 
 

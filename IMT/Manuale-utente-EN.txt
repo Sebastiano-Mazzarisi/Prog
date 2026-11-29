@@ -61,6 +61,8 @@ At the bottom of the page:
 - On a phone you can also swipe: from right to left to go forward, from
   left to right to go back.
 - On a computer you can use the left and right arrow keys.
+- Tap the title (for example "IMT - LUNCH") to jump straight back to
+  today's meal: lunch until 3 pm, then dinner.
 - To refresh the page, pull down when you are at the top. You stay on
   the same meal and in the same language.
 
@@ -82,8 +84,7 @@ At the bottom of the page:
 
 6. LISTENING TO THE MENU
 
-- Reading the menu aloud is turned off for now: tapping the title does
-  nothing. This keeps the page lighter, with no audio files to
+- Reading the menu aloud is turned off for now. This keeps the page lighter, with no audio files to
   download.
 
 

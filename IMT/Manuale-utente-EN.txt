@@ -26,12 +26,13 @@ use it like an app.
 3. WHAT YOU SEE
 
 At the top is the title box, blue for lunch and yellow for dinner:
-- "IMT - LUNCH" or "IMT - DINNER", with a speaker next to it;
+- "IMT - LUNCH" or "IMT - DINNER" (in the chosen language);
 - the date, for example "Saturday November 28, 2026";
 - on the sides, the arrows to go to the previous or next meal.
 
 Below the title is the counter row:
-- the Italian flag on the left, the British flag on the right;
+- on the left, the flag of the language in use (with its code, for
+  example EN): tap it to change language;
 - in the middle, in a light blue oval, "2 users online now out of 12".
 
 Just below, three buttons: "🔍 Find", "⭐ Favourites" and "📅 Week" (see
@@ -64,26 +65,26 @@ At the bottom of the page:
   the same meal and in the same language.
 
 
-5. LANGUAGE: ITALIAN OR ENGLISH
+5. LANGUAGE
 
-- Tap the Italian or the British flag. The one in use is full, the other
-  is faded.
-- You can also switch language by tapping anywhere on the menu.
+- The menu is in six languages: Italian, English, French, Spanish,
+  German and Chinese.
+- Tap the flag to the left of the counter: a window opens with the six
+  languages. Tap the one you want; the language in use is highlighted.
+- The dishes, titles, dates, buttons, windows and the weekly PDF sheet
+  all change language. The daily PDF sheet stays in Italian and
+  English.
+- Tapping the menu does not change the language: change it only from
+  the flag.
 - The page remembers your choice and opens in the same language next
   time.
 
 
 6. LISTENING TO THE MENU
 
-- Tap the title (or the speaker next to it) to hear the menu read aloud.
-  Tap it again to stop.
-- In Italian the reader is Serena, in English Cori: natural, free voices.
-- The reading gives a greeting with the date, the name of each course and
-  the dishes of the day, joined by "or", then a closing greeting. For
-  example: "First courses. Pea soup or pasta with meat sauce."
-- The fixed alternatives are not read, to keep it short.
-- If the audio is not available, the phone's or computer's own voice is
-  used.
+- Reading the menu aloud is turned off for now: tapping the title does
+  nothing. This keeps the page lighter, with no audio files to
+  download.
 
 
 7. HOW MANY PEOPLE USE THE MENU
@@ -98,7 +99,8 @@ At the bottom of the page:
   - for each one, the day and time of first use;
   - in red the devices online now, in blue the others; in each group the
     most recent is at the top;
-  - on the right, the language used: IT in blue, EN in green.
+  - on the right, the language used: IT in blue, EN in green, FR in
+    purple, ES in orange, DE in grey, ZH in red.
 - Your own device is one of the red ones: tap its row to give it a name
   (up to 30 characters), for example "Anna's phone". Confirm with OK or
   Enter.

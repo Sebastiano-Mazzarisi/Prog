@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 29/11/2026 (PDF: scelta tra QRCode, Giorno e Settimana)
+# Ultimo aggiornamento: 29/11/2026 (sei lingue; voci disattivate)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -62,6 +62,13 @@
 #              spiega come salvare la pagina sulla Home (PC, Mac, iPhone, Android).
 #              Genera anche manifest.webmanifest, sw.js e le icone (IMT-anteprima.jpg,
 #              IMT-180.png, IMT-192.png, IMT-512.png) a partire da IMT.jpg.
+#              LINGUE: italiano, inglese, francese, spagnolo, tedesco e cinese. La bandiera a
+#              sinistra del contatore apre la finestra di scelta (il tocco sul menu non cambia
+#              più lingua). Piatti in francese/spagnolo/tedesco/cinese da dizionario_lingue.json
+#              (piatto mancante = inglese; --traduci li traduce online). Il foglio Settimana
+#              esiste in tutte e sei le lingue. Nelle regole Firebase il ramo lingua deve
+#              accettare it, en, fr, es, de, zh.
+#              VOCI: VOCI_ATTIVE = False disattiva la lettura vocale (nessun MP3 usato o creato).
 # File di input: menu-giornaliero-completo-autunno-2026.xlsx
 # File di output: Menu-IMT.html, cartella pdf, menu_siri.json, manifest.webmanifest, sw.js, icone IMT-*
 # Parametri: --input FILE.xlsx, --traduci (traduzione online facoltativa),
@@ -392,9 +399,16 @@ def genera_audio(base, blocks, prova=False):
         return
     print(f'Audio: {totale} file, {nuovi} nuovi, {len(vecchi)} vecchi cancellati alla partenza.')
 
+# Lettura vocale del menu (voci Piper e file MP3): False = disattivata, la pagina non usa
+# nessun MP3 e lo script non li crea (pagina più leggera); True = la rimette.
+VOCI_ATTIVE = False
+# Lingue della pagina oltre a italiano e inglese: traduzioni dei piatti in dizionario_lingue.json
+LINGUE_EXTRA = ['fr', 'es', 'de', 'zh']
+
 # Altoparlante del manuale sulla riga di "by Mazzarisi": False = disattivato (niente pulsante
 # e niente MP3 del manuale da creare); True = lo rimette.
 MANUALE_VOCE = False
+CREDITI_VOCI = '<p>Voci della lettura / Reading voices: <a href="https://github.com/OHF-Voice/piper1-gpl">Piper</a> · Serena (<a href="https://huggingface.co/datasets/committa/serena-synthetic-it-27h">dataset serena-synthetic-it-27h</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · Cori (registrazioni <a href="https://librivox.org">LibriVox</a>, pubblico dominio / public domain).</p>'
 BTN_MANUALE = '        <button class="manuale-btn" id="btn-manuale" onclick="manualeVoce(event)" aria-label="Ascolta il manuale / Listen to the user guide" title="Ascolta il manuale / Listen to the guide"><span aria-hidden="true">🔊</span></button>\n'
 
 MANUALI_AUDIO = {'it': ('Manuale-utente.txt', 'Manuale-IT.mp3'),
@@ -522,6 +536,12 @@ def assegna_pdf(blocks, impronta_modello):
         block['pdf'] = f"{CARTELLA_PDF}/{block['date']}-{block['type'].lower()}-{impronta}.pdf"
 
 
+def chiave_lingue(testo):
+    """Chiave del dizionario delle altre lingue: nome italiano maiuscolo, senza allergeni e asterischi."""
+    testo = re.sub(r'\([^)]*\)', '', testo).replace('*', '').replace('’', "'").replace('‘', "'")
+    return re.sub(r'\s+', ' ', testo).strip().upper()
+
+
 def lunedi_di(data_iso):
     """Data ISO del lunedì della settimana di data_iso."""
     from datetime import date, timedelta
@@ -538,7 +558,7 @@ def assegna_pdf_extra(blocks, impronta_pagina):
         settimane.setdefault(lunedi_di(b['date']), []).append(b)
     for lun, pasti in sorted(settimane.items()):
         dati = json.dumps([[p.get(c) for c in sorted(p) if c not in ('audio', 'pdf')] for p in pasti], ensure_ascii=False)
-        for lingua in ('it', 'en'):
+        for lingua in ('it', 'en', 'fr', 'es', 'de', 'zh'):
             imp = hashlib.sha1((dati + impronta_pagina + lingua).encode('utf-8')).hexdigest()[:10]
             extra['settimane'][f'{lun}|{lingua}'] = f"{CARTELLA_PDF}/settimana-{lun}-{lingua}-{imp}.pdf"
     return extra
@@ -689,6 +709,39 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         with open(dizionario_file, 'w', encoding='utf-8') as f:
             json.dump(dizionario, f, indent=4, ensure_ascii=False)
 
+    # Altre lingue (francese, spagnolo, tedesco, cinese): dizionario_lingue.json, chiave = nome
+    # italiano normalizzato (maiuscolo, senza allergeni e asterischi). Con --traduci i piatti nuovi
+    # vengono tradotti online; senza, un piatto mancante si mostra in inglese.
+    file_lingue = base / 'dizionario_lingue.json'
+    diz_lingue = {}
+    if file_lingue.exists():
+        try:
+            diz_lingue = json.loads(file_lingue.read_text(encoding='utf-8'))
+        except Exception:
+            print('dizionario_lingue.json non leggibile: piatti in inglese nelle altre lingue')
+    mancanti = sorted({chiave_lingue(t) for t in unique_terms} - set(diz_lingue))
+    if mancanti and traduci:
+        print(f"Traduco {len(mancanti)} piatti in {', '.join(LINGUE_EXTRA)}...")
+        for term in mancanti:
+            voce = {}
+            for lingua in LINGUE_EXTRA:
+                url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=it&tl="
+                       + ('zh-CN' if lingua == 'zh' else lingua) + "&dt=t&q=" + urllib.parse.quote(term.capitalize()))
+                try:
+                    req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
+                    data = json.loads(urllib.request.urlopen(req, timeout=15).read().decode('utf-8'))
+                    voce[lingua] = ''.join(p[0] for p in data[0] if p and p[0])
+                except Exception:
+                    pass
+                time.sleep(0.3)
+            if voce:
+                diz_lingue[term] = voce
+        file_lingue.write_text(json.dumps(diz_lingue, ensure_ascii=False, indent=1, sort_keys=True), encoding='utf-8')
+    elif mancanti:
+        print(f'{len(mancanti)} piatti senza traduzione in francese/spagnolo/tedesco/cinese (si vedono in inglese): '
+              'lanciare con --traduci per tradurli')
+    diz_piatti = {}   # testo italiano come appare nella pagina -> {lingua: traduzione}
+
     blocks = []
     
     giorni_it = ["Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"]
@@ -709,6 +762,10 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
                 val = re.sub(r'\(\s*[\d\s,;*/–-]+\)', '', val)
                 val = re.sub(r'\(\s*\*+\s*\)', '', val).replace('*', '')
                 val = html.escape(re.sub(r'\s+', ' ', val).strip())
+                if lang == 'it':
+                    voce = diz_lingue.get(chiave_lingue(line))
+                    if voce:
+                        diz_piatti[val] = {l: html.escape(t) for l, t in voce.items() if t}
                 if line.isupper():
                     val = f"<strong>{val}</strong>"
                 cleaned.append(val)
@@ -893,6 +950,17 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .utenti-tab td.lingua span { font-size: 0.75rem; font-weight: 700; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
         .utenti-tab td.lingua span.l-it { color: #007aff; }
         .utenti-tab td.lingua span.l-en { color: #1a9e3a; }
+        .utenti-tab td.lingua span.l-fr { color: #6d28d9; }
+        .utenti-tab td.lingua span.l-es { color: #c2410c; }
+        .utenti-tab td.lingua span.l-de { color: #3a3a3c; }
+        .utenti-tab td.lingua span.l-zh { color: #d70015; }
+        .bandiera.lingua-btn { opacity: 1; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; border: 1px solid #c7c7cc; background: white; line-height: 1; }
+        .bandiera.lingua-btn:hover { background: #e6f4ff; }
+        .bandiera.lingua-btn span { font-size: 0.72rem; font-weight: 700; color: #3a3a3c; }
+        .lingua-scelta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; margin-bottom: 8px; border: 1px solid #d1d1d6; border-radius: 12px; background: white; font-size: 1rem; cursor: pointer; text-align: left; }
+        .lingua-scelta:hover { background: #f2f8ff; }
+        .lingua-scelta.attiva { border-color: #007aff; background: #e6f4ff; font-weight: 700; }
+        .lingua-scelta svg { width: 33px; height: 22px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.15); flex-shrink: 0; }
         .nome-modifica { display: flex; gap: 4px; align-items: center; }
         .nome-input { flex: 1 1 auto; width: 0; min-width: 0; font-size: 0.9rem; padding: 4px 6px; border: 1px solid #c7c7cc; border-radius: 6px; box-sizing: border-box; }
         .nome-ok { flex-shrink: 0; padding: 4px 8px; border: none; border-radius: 6px; background: #007aff; color: white; font-weight: 600; cursor: pointer; }
@@ -1074,9 +1142,8 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             </div>
         </div>
         <div class="contatore-riga">
-            <button class="bandiera" id="bandiera-it" onclick="scegliLingua('it')" aria-label="Italiano" title="Italiano"><svg viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#ffffff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg></button>
+            <button class="bandiera lingua-btn" id="bandiera-lingua" onclick="apriLingue()" aria-label="Lingua / Language" title="Lingua / Language"></button>
             <div class="contatore hidden" id="contatore-utenti" aria-live="polite" role="button" tabindex="0" onclick="apriUtenti()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriUtenti();}" title="Mostra i dispositivi / Show devices"></div>
-            <button class="bandiera" id="bandiera-en" onclick="scegliLingua('en')" aria-label="English" title="English"><svg viewBox="0 0 60 30" aria-hidden="true"><clipPath id="uk-s"><path d="M0,0 v30 h60 v-30 z"/></clipPath><clipPath id="uk-t"><path d="M30,15 h30 v15 z v15 h-30 z h-30 v-15 z v-15 h30 z"/></clipPath><g clip-path="url(#uk-s)"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#ffffff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" clip-path="url(#uk-t)" stroke="#C8102E" stroke-width="4"/><path d="M30,0 v30 M0,15 h60" stroke="#ffffff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></g></svg></button>
         </div>
         <div class="strumenti-riga">
             <button class="strumento" id="btn-cerca" onclick="apriCerca()">🔍 Cerca</button>
@@ -1086,7 +1153,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         <div class="coda-riga hidden" id="coda-riga"><span class="coda-stato" id="coda-stato" role="button" tabindex="0" onclick="apriCoda()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriCoda();}"></span></div>
         <div class="avviso-pref hidden" id="avviso-pref" role="button" tabindex="0"></div>
         <div class="content-wrapper" id="content-wrapper">
-            <div class="content" id="menu-content" onclick="toggleLanguage()" title="Clicca per cambiare lingua">
+            <div class="content" id="menu-content">
                 <div class="course-card" id="card-primi"><h2 class="course-title" id="title-primi">Primi</h2><ul id="list-primi"></ul></div>
                 <div class="course-card" id="card-secondi"><h2 class="course-title" id="title-secondi">Secondi</h2><ul id="list-secondi"></ul></div>
                 <div class="course-card" id="card-contorno"><h2 class="course-title" id="title-contorno">Contorni</h2><ul id="list-contorno"></ul></div>
@@ -1099,7 +1166,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             <p>Daily dishes in bold; fixed alternatives in regular type. Allergen references are available in the original PDFs.</p>
             <p id="note-link"><a href="Autunno/MENU_IMT_PRANZO_AUTUNNO_2026.pdf">PDF pranzo / Lunch</a> · <a href="Autunno/MENU_IMT_CENA_AUTUNNO_2026.pdf">PDF cena / Dinner</a> · <a href="menu-giornaliero-completo-autunno-2026.xlsx">Excel completo</a></p>
             <p>Alternative: pagina 5 dei PDF autunnali. La sezione Frutta / Dessert riporta le alternative indicate. I refusi 2025 nelle date sono ricondotti alla decorrenza 2026.</p>
-            <p>Voci della lettura / Reading voices: <a href="https://github.com/OHF-Voice/piper1-gpl">Piper</a> · Serena (<a href="https://huggingface.co/datasets/committa/serena-synthetic-it-27h">dataset serena-synthetic-it-27h</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>) · Cori (registrazioni <a href="https://librivox.org">LibriVox</a>, pubblico dominio / public domain).</p>
+            __CREDITI_VOCI__
         </details>
         <div class="footer-btns">
         <button class="pdf-btn" id="btn-pdf" onclick="menuPdf()" aria-label="Menu in PDF A4 da leggere o stampare / Menu as A4 PDF to read or print" title="PDF A4">PDF</button>
@@ -1158,7 +1225,78 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
     <script>
         const menuData = __JSON_DATA__;
         let currentIndex = 0;
-        let currentLang = 'it'; 
+        let currentLang = 'it';
+
+        // ---- Lingue: italiano, inglese, francese, spagnolo, tedesco, cinese ----
+        const VOCI_ATTIVE = __VOCI_ATTIVE__;   // lettura vocale del menu (false = disattivata, nessun MP3)
+        const LINGUE = ['it', 'en', 'fr', 'es', 'de', 'zh'];
+        const LOCALI = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', de: 'de-DE', zh: 'zh-CN' };
+        const NOMI_LINGUE = { it: 'Italiano', en: 'English', fr: 'Français', es: 'Español', de: 'Deutsch', zh: '中文' };
+        const BANDIERE = {
+            it: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#ffffff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg>',
+            en: '<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#ffffff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#C8102E" stroke-width="2"/><path d="M30,0 v30 M0,15 h60" stroke="#ffffff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></svg>',
+            fr: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#002395"/><rect x="1" width="1" height="2" fill="#ffffff"/><rect x="2" width="1" height="2" fill="#ed2939"/></svg>',
+            es: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="3" height="2" fill="#c60b1e"/><rect y="0.5" width="3" height="1" fill="#ffc400"/></svg>',
+            de: '<svg viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000000"/><rect y="1" width="5" height="1" fill="#dd0000"/><rect y="2" width="5" height="1" fill="#ffce00"/></svg>',
+            zh: '<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#de2910"/><path d="M5,2.5 l0.95,2.9 h3.05 l-2.45,1.8 l0.95,2.9 l-2.5,-1.8 l-2.5,1.8 l0.95,-2.9 l-2.45,-1.8 h3.05 z" fill="#ffde00"/><g fill="#ffde00"><circle cx="10" cy="2" r="0.7"/><circle cx="12" cy="4" r="0.7"/><circle cx="12" cy="7" r="0.7"/><circle cx="10" cy="9" r="0.7"/></g></svg>'
+        };
+        function txl(l, ...v) { const i = LINGUE.indexOf(l); return (i >= 0 && v[i] != null) ? v[i] : v[1]; }
+        function tx(...v) { return txl(currentLang, ...v); }
+        function loc(l) { return LOCALI[l || currentLang] || 'en-GB'; }
+        // Traduzioni dei piatti per francese, spagnolo, tedesco e cinese (dal file dizionario_lingue.json);
+        // un piatto senza traduzione si mostra in inglese
+        const DIZ_PIATTI = __DIZ_PIATTI__;
+        function piatti(meal, p, l) {
+            l = l || currentLang;
+            const base = meal[p + '_it'] || [];
+            if (l === 'it' || l === 'en') return meal[p + '_' + l] || base;
+            const en = meal[p + '_en'] || [];
+            return base.map((h, k) => {
+                const grassetto = /<strong>/i.test(h);
+                const voce = DIZ_PIATTI[h.replace(/<\\/?strong>/gi, '')];
+                const t = voce && voce[l];
+                if (!t) return en[k] || h;
+                return grassetto ? '<strong>' + t.toLocaleUpperCase(loc(l)) + '</strong>' : t;
+            });
+        }
+        function tipoPasto(meal, l) {
+            const pr = meal.type.toLowerCase() === 'pranzo';
+            return txl(l || currentLang, pr ? 'PRANZO' : 'CENA', pr ? 'LUNCH' : 'DINNER', pr ? 'DÉJEUNER' : 'DÎNER',
+                       pr ? 'ALMUERZO' : 'CENA', pr ? 'MITTAGESSEN' : 'ABENDESSEN', pr ? '午餐' : '晚餐');
+        }
+        function dataPasto(meal, l) {
+            l = l || currentLang;
+            if (l === 'it') return meal.date_it;
+            if (l === 'en') return meal.date_en;
+            const s = new Date(meal.date + 'T12:00:00').toLocaleDateString(loc(l), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+            return s.charAt(0).toUpperCase() + s.slice(1);
+        }
+        // Scelta della lingua: la bandiera apre la finestra con le sei lingue
+        function apriLingue() {
+            const corpo = apriPannello(tx('Scegli la lingua', 'Choose the language', 'Choisissez la langue', 'Elige el idioma', 'Sprache wählen', '选择语言'));
+            LINGUE.forEach(l => {
+                const b = document.createElement('button');
+                b.className = 'lingua-scelta' + (l === currentLang ? ' attiva' : '');
+                b.setAttribute('lang', l);
+                b.innerHTML = BANDIERE[l] + '<span></span>';
+                b.querySelector('span').textContent = NOMI_LINGUE[l];
+                b.onclick = () => cambiaLingua(l);
+                corpo.appendChild(b);
+            });
+        }
+        function cambiaLingua(l) {
+            chiudiPannello();
+            if (isAnimating || !LINGUE.includes(l) || l === currentLang) return;
+            currentLang = l;
+            sessionStorage.setItem('savedLang', currentLang);
+            salvaLingua(currentLang);
+            if (menuData[currentIndex]) {
+                sessionStorage.setItem('savedDate', menuData[currentIndex].date);
+                sessionStorage.setItem('savedType', menuData[currentIndex].type);
+            }
+            sessionStorage.setItem('justToggled', 'true');
+            window.location.href = window.location.pathname + '?v=' + new Date().getTime();
+        }
         let isAnimating = false; 
 
         let speakTimeout;
@@ -1217,6 +1355,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         function speakMenu(event) {
             event.stopPropagation();
+            if (!VOCI_ATTIVE) return;
             pausaManuale();
             if (fermaAudio()) return;
             const pasto = menuData[currentIndex];
@@ -1261,10 +1400,10 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 if (frase) chunksToRead.push({ text: frase + ".", delay: 500 });
             }
             
-            extractCardBoldTexts('card-primi', isIt ? "Primi" : "First Courses");
-            extractCardBoldTexts('card-secondi', isIt ? "Secondi" : "Main Courses");
-            extractCardBoldTexts('card-contorno', isIt ? "Contorni" : "Side Dishes");
-            extractCardBoldTexts('card-frutta', isIt ? "Frutta e Dessert" : "Fruit and Dessert");
+            extractCardBoldTexts('card-primi', tx("Primi", "First Courses", "Premiers plats", "Primeros platos", "Erste Gänge", "第一道菜"));
+            extractCardBoldTexts('card-secondi', tx("Secondi", "Main Courses", "Plats principaux", "Segundos platos", "Hauptgerichte", "主菜"));
+            extractCardBoldTexts('card-contorno', tx("Contorni", "Side Dishes", "Accompagnements", "Guarniciones", "Beilagen", "配菜"));
+            extractCardBoldTexts('card-frutta', tx("Frutta e Dessert", "Fruit and Dessert", "Fruits et desserts", "Fruta y postres", "Obst und Desserts", "水果和甜点"));
             
             if (chunksToRead.length === 1) chunksToRead.push({ text: isIt ? "Nessun piatto in grassetto." : "No bold items.", delay: 500 });
 
@@ -1293,19 +1432,6 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 window.speechSynthesis.speak(utterance);
             }
             playNextChunk();
-        }
-
-        function toggleLanguage() {
-            if (isAnimating) return; 
-            currentLang = currentLang === 'it' ? 'en' : 'it';
-            sessionStorage.setItem('savedLang', currentLang);
-            salvaLingua(currentLang);
-            if (menuData[currentIndex]) {
-                sessionStorage.setItem('savedDate', menuData[currentIndex].date);
-                sessionStorage.setItem('savedType', menuData[currentIndex].type);
-            }
-            sessionStorage.setItem('justToggled', 'true');
-            window.location.href = window.location.pathname + '?v=' + new Date().getTime();
         }
 
         function renderMeal(index, animType) {
@@ -1339,22 +1465,21 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             const meal = menuData[currentIndex];
             const isIt = currentLang === 'it';
 
-            const titleType = isIt ? meal.meal_type_it : meal.meal_type_en;
-            document.getElementById('meal-type').innerHTML = `IMT - ${titleType} <span class="altoparlante" aria-hidden="true">🔊</span>`;
-            document.getElementById('meal-date').innerText = isIt ? meal.date_it : meal.date_en;
-            document.getElementById('title-primi').innerText = isIt ? "Primi" : "First Courses";
-            document.getElementById('title-secondi').innerText = isIt ? "Secondi" : "Main Courses";
-            document.getElementById('title-contorno').innerText = isIt ? "Contorni" : "Side Dishes";
-            document.getElementById('title-frutta').innerText = isIt ? "Frutta / Dessert" : "Fruit & Dessert";
+            document.getElementById('meal-type').innerHTML = `IMT - ${tipoPasto(meal)}` + (VOCI_ATTIVE ? ' <span class="altoparlante" aria-hidden="true">🔊</span>' : '');
+            document.getElementById('meal-date').innerText = dataPasto(meal);
+            document.getElementById('title-primi').innerText = tx("Primi", "First Courses", "Premiers plats", "Primeros platos", "Erste Gänge", "第一道菜");
+            document.getElementById('title-secondi').innerText = tx("Secondi", "Main Courses", "Plats principaux", "Segundos platos", "Hauptgerichte", "主菜");
+            document.getElementById('title-contorno').innerText = tx("Contorni", "Side Dishes", "Accompagnements", "Guarniciones", "Beilagen", "配菜");
+            document.getElementById('title-frutta').innerText = tx("Frutta / Dessert", "Fruit & Dessert", "Fruits / Desserts", "Fruta / Postres", "Obst / Desserts", "水果 / 甜点");
             
             const header = document.getElementById('main-header');
             if (meal.type.toLowerCase() === 'pranzo') header.className = 'header header-pranzo';
             else header.className = 'header header-cena';
 
-            const updateList = (id, items_it, items_en) => {
+            const updateList = (id, items_it, p) => {
                 const card = document.getElementById('card-' + id);
                 const ul = document.getElementById('list-' + id);
-                const items = isIt ? items_it : items_en;
+                const items = piatti(meal, p);
                 if (items && items.length > 0) {
                     const pref = leggiPreferiti();
                     ul.innerHTML = items.map((i, k) => `<li${pref.includes(chiavePiatto((items_it || [])[k] || i)) ? ' class="preferito"' : ''}>${i}</li>`).join('');
@@ -1362,10 +1487,10 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 } else card.classList.add('hidden');
             };
 
-            updateList('primi', meal.Primi_it, meal.Primi_en);
-            updateList('secondi', meal.Secondi_it, meal.Secondi_en);
-            updateList('contorno', meal.Contorno_it, meal.Contorno_en);
-            updateList('frutta', meal.Frutta_it, meal.Frutta_en);
+            updateList('primi', meal.Primi_it, 'Primi');
+            updateList('secondi', meal.Secondi_it, 'Secondi');
+            updateList('contorno', meal.Contorno_it, 'Contorno');
+            updateList('frutta', meal.Frutta_it, 'Frutta');
 
             document.getElementById('btn-prev').disabled = (currentIndex === 0);
             document.getElementById('btn-next').disabled = (currentIndex === menuData.length - 1);
@@ -1469,10 +1594,14 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         function contatoreMostra(n, t) {
             const el = document.getElementById('contatore-utenti');
-            const f = x => x.toLocaleString(currentLang === 'it' ? 'it-IT' : 'en-GB');
-            el.innerHTML = currentLang === 'it'
-                ? `<b>${f(n)}</b> ${n === 1 ? 'utente collegato' : 'utenti collegati'} adesso su <b>${f(t)}</b>`
-                : `<b>${f(n)}</b> ${n === 1 ? 'user' : 'users'} online now out of <b>${f(t)}</b>`;
+            const f = x => x.toLocaleString(loc());
+            el.innerHTML = tx(
+                `<b>${f(n)}</b> ${n === 1 ? 'utente collegato' : 'utenti collegati'} adesso su <b>${f(t)}</b>`,
+                `<b>${f(n)}</b> ${n === 1 ? 'user' : 'users'} online now out of <b>${f(t)}</b>`,
+                `<b>${f(n)}</b> ${n === 1 ? 'utilisateur connecté' : 'utilisateurs connectés'} sur <b>${f(t)}</b>`,
+                `<b>${f(n)}</b> ${n === 1 ? 'usuario conectado' : 'usuarios conectados'} de <b>${f(t)}</b>`,
+                `<b>${f(n)}</b> ${n === 1 ? 'Nutzer' : 'Nutzer'} jetzt online von <b>${f(t)}</b>`,
+                `当前在线 <b>${f(n)}</b> 人，共 <b>${f(t)}</b> 人`);
             el.classList.remove('hidden');
         }
 
@@ -1538,20 +1667,24 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         let codaStato = null, codaUltimoControllo = 0, codaDisponibile = true;
         let codaMia = null;   // segnalazione ancora valida fatta da questo dispositivo (si può annullare)
         const CODA_TESTI = {
-            it: ['🟢 Nessuna coda', '🟠 Un po\\' di coda', '🔴 Tanta coda'],
-            en: ['🟢 No queue', '🟠 Some queue', '🔴 Long queue']
+            it: ['🟢 Nessuna coda', "🟠 Un po' di coda", '🔴 Tanta coda'],
+            en: ['🟢 No queue', '🟠 Some queue', '🔴 Long queue'],
+            fr: ["🟢 Pas de file d'attente", "🟠 Un peu d'attente", '🔴 Longue file'],
+            es: ['🟢 Sin cola', '🟠 Algo de cola', '🔴 Mucha cola'],
+            de: ['🟢 Keine Schlange', '🟠 Etwas Schlange', '🔴 Lange Schlange'],
+            zh: ['🟢 无需排队', '🟠 有点排队', '🔴 排长队']
         };
         function codaEta(ms) {
             const m = Math.max(0, Math.round(ms / 60000)), it = currentLang === 'it';
-            if (m < 1) return it ? 'adesso' : 'just now';
-            return it ? `${m} min fa` : `${m} min ago`;
+            if (m < 1) return tx('adesso', 'just now', "à l'instant", "ahora", "gerade eben", "刚刚");
+            return tx(`${m} min fa`, `${m} min ago`, `il y a ${m} min`, `hace ${m} min`, `vor ${m} Min.`, `${m}分钟前`);
         }
         function codaTesto() {
             const it = currentLang === 'it';
-            if (!codaStato) return it ? '🚶 C\\'è coda in mensa? Segnalalo tu' : '🚶 Is there a queue? Let others know';
+            if (!codaStato) return tx("🚶 C'è coda in mensa? Segnalalo tu", '🚶 Is there a queue? Let others know', "🚶 Y a-t-il la queue ? Signalez-le", '🚶 ¿Hay cola? Avisa a los demás', '🚶 Gibt es eine Schlange? Melde es', '🚶 有人排队吗？告诉大家');
             const s = codaStato;
             let t = CODA_TESTI[currentLang][s.livello] + ' · ' + codaEta(s.eta);
-            if (s.quante > 1) t += it ? ` (${s.quante} segnalazioni)` : ` (${s.quante} reports)`;
+            if (s.quante > 1) t += tx(` (${s.quante} segnalazioni)`, ` (${s.quante} reports)`, ` (${s.quante} signalements)`, ` (${s.quante} avisos)`, ` (${s.quante} Meldungen)`, `（${s.quante}条报告）`);
             return t;
         }
         function codaMostra() {
@@ -1566,7 +1699,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             if (ann) {
                 const it = currentLang === 'it';
                 ann.classList.toggle('hidden', !codaMia);
-                if (codaMia) ann.textContent = it ? '↩️ Annulla la mia segnalazione' : '↩️ Cancel my report';
+                if (codaMia) ann.textContent = tx('↩️ Annulla la mia segnalazione', '↩️ Cancel my report', "↩️ Annuler mon signalement", "↩️ Anular mi aviso", "↩️ Meine Meldung zurücknehmen", "↩️ 撤销我的报告");
             }
         }
         async function codaAggiorna(adesso) {
@@ -1594,13 +1727,17 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         }
         function apriCoda() {
             const it = currentLang === 'it';
-            const corpo = apriPannello(it ? 'C\\'è coda in mensa?' : 'Is there a queue at the canteen?');
+            const corpo = apriPannello(tx("C'è coda in mensa?", 'Is there a queue at the canteen?', "Y a-t-il la queue à la cantine ?", '¿Hay cola en el comedor?', 'Gibt es eine Schlange in der Mensa?', '食堂有人排队吗？'));
             const att = document.createElement('div'); att.className = 'coda-attuale'; att.id = 'coda-attuale';
             att.textContent = codaTesto();
             corpo.appendChild(att);
             const nota = document.createElement('div'); nota.className = 'pannello-nota';
-            nota.textContent = it ? 'Sei in mensa adesso? Tocca com\\'è la coda: lo vedranno subito tutti. La segnalazione vale 20 minuti.'
-                                  : 'Are you at the canteen now? Tap how the queue is: everyone will see it right away. Your report lasts 20 minutes.';
+            nota.textContent = tx("Sei in mensa adesso? Tocca com'è la coda: lo vedranno subito tutti. La segnalazione vale 20 minuti.",
+                'Are you at the canteen now? Tap how the queue is: everyone will see it right away. Your report lasts 20 minutes.',
+                "Vous êtes à la cantine ? Indiquez l'attente : tout le monde le verra tout de suite. Le signalement vaut 20 minutes.",
+                '¿Estás en el comedor? Indica cómo está la cola: todos lo verán enseguida. El aviso vale 20 minutos.',
+                'Bist du gerade in der Mensa? Tippe, wie lang die Schlange ist: Alle sehen es sofort. Die Meldung gilt 20 Minuten.',
+                '你现在在食堂吗？点选排队情况，大家会立刻看到。报告有效20分钟。');
             corpo.appendChild(nota);
             const msg = document.createElement('div'); msg.className = 'share-msg'; msg.setAttribute('aria-live', 'polite');
             [0, 1, 2].forEach(l => {
@@ -1612,12 +1749,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                         if (!contatoreId) throw new Error('nessun codice');
                         await contatoreFb('coda/' + contatoreId, 'PUT', { l, t: { '.sv': 'timestamp' } });
                         msg.style.color = '';
-                        msg.textContent = it ? 'Grazie! Segnalazione inviata.' : 'Thanks! Report sent.';
+                        msg.textContent = tx('Grazie! Segnalazione inviata.', 'Thanks! Report sent.', "Merci ! Signalement envoyé.", "¡Gracias! Aviso enviado.", "Danke! Meldung gesendet.", "谢谢！报告已发送。");
                         await codaAggiorna();
                         setTimeout(chiudiPannello, 1200);
                     } catch (e) {
                         msg.style.color = '#d70015';
-                        msg.textContent = it ? 'Segnalazione non riuscita: controlla la connessione e riprova.' : 'Report failed: check your connection and try again.';
+                        msg.textContent = tx('Segnalazione non riuscita: controlla la connessione e riprova.', 'Report failed: check your connection and try again.', "Échec du signalement : vérifiez la connexion et réessayez.", "No se pudo enviar: revisa la conexión e inténtalo de nuevo.", "Meldung fehlgeschlagen: Verbindung prüfen und erneut versuchen.", "报告失败：请检查网络后重试。");
                     }
                     corpo.querySelectorAll('.coda-scelta').forEach(x => x.disabled = false);
                 };
@@ -1632,12 +1769,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                     await contatoreFb('coda/' + contatoreId, 'DELETE');
                     codaMia = null;
                     msg.style.color = '';
-                    msg.textContent = it ? 'Segnalazione annullata.' : 'Report cancelled.';
+                    msg.textContent = tx('Segnalazione annullata.', 'Report cancelled.', "Signalement annulé.", "Aviso anulado.", "Meldung zurückgenommen.", "报告已撤销。");
                     await codaAggiorna();
                     setTimeout(chiudiPannello, 1200);
                 } catch (e) {
                     msg.style.color = '#d70015';
-                    msg.textContent = it ? 'Annullamento non riuscito: controlla la connessione e riprova.' : 'Cancelling failed: check your connection and try again.';
+                    msg.textContent = tx('Annullamento non riuscito: controlla la connessione e riprova.', 'Cancelling failed: check your connection and try again.', "Échec de l'annulation : vérifiez la connexion et réessayez.", "No se pudo anular: revisa la conexión e inténtalo de nuevo.", "Zurücknehmen fehlgeschlagen: Verbindung prüfen und erneut versuchen.", "撤销失败：请检查网络后重试。");
                 }
                 ann.disabled = false;
             };
@@ -1654,6 +1791,30 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         window.addEventListener('appinstalled', () => { promptInstallazione = null; mostraMsgCondivisione(testiCondivisione().installata); });
 
         const ISTRUZIONI_HOME = {
+            fr: {
+                ios: '<b>iPhone / iPad</b> : ouvrez la page dans <b>Safari</b>, touchez <b>Partager</b> (le carré avec la flèche vers le haut), puis <b>Sur l’écran d’accueil</b> et <b>Ajouter</b>.',
+                android: '<b>Android</b> : dans <b>Chrome</b>, menu <b>⋮</b> en haut à droite → <b>Ajouter à l’écran d’accueil</b> (ou <b>Installer l’application</b>), puis confirmez.',
+                mac: '<b>Mac</b> : dans <b>Safari</b>, menu <b>Fichier</b> → <b>Ajouter au Dock</b>. Dans <b>Chrome</b>, menu <b>⋮</b> → <b>Caster, enregistrer et partager</b> → <b>Installer la page en tant qu’application</b>.',
+                pc: '<b>PC Windows</b> : dans <b>Edge</b>, menu <b>…</b> → <b>Applications</b> → <b>Installer ce site en tant qu’application</b>. Dans <b>Chrome</b>, menu <b>⋮</b> → <b>Caster, enregistrer et partager</b> → <b>Installer la page en tant qu’application</b>.'
+            },
+            es: {
+                ios: '<b>iPhone / iPad</b>: abre la página en <b>Safari</b>, toca <b>Compartir</b> (el cuadrado con la flecha hacia arriba), luego <b>Añadir a pantalla de inicio</b> y <b>Añadir</b>.',
+                android: '<b>Android</b>: en <b>Chrome</b>, menú <b>⋮</b> arriba a la derecha → <b>Añadir a pantalla de inicio</b> (o <b>Instalar app</b>) y confirma.',
+                mac: '<b>Mac</b>: en <b>Safari</b>, menú <b>Archivo</b> → <b>Añadir al Dock</b>. En <b>Chrome</b>, menú <b>⋮</b> → <b>Enviar, guardar y compartir</b> → <b>Instalar página como aplicación</b>.',
+                pc: '<b>PC Windows</b>: en <b>Edge</b>, menú <b>…</b> → <b>Aplicaciones</b> → <b>Instalar este sitio como una aplicación</b>. En <b>Chrome</b>, menú <b>⋮</b> → <b>Enviar, guardar y compartir</b> → <b>Instalar página como aplicación</b>.'
+            },
+            de: {
+                ios: '<b>iPhone / iPad</b>: Seite in <b>Safari</b> öffnen, <b>Teilen</b> tippen (Quadrat mit Pfeil nach oben), dann <b>Zum Home-Bildschirm</b> und <b>Hinzufügen</b>.',
+                android: '<b>Android</b>: in <b>Chrome</b> Menü <b>⋮</b> oben rechts → <b>Zum Startbildschirm hinzufügen</b> (oder <b>App installieren</b>) und bestätigen.',
+                mac: '<b>Mac</b>: in <b>Safari</b> Menü <b>Ablage</b> → <b>Zum Dock hinzufügen</b>. In <b>Chrome</b> Menü <b>⋮</b> → <b>Streamen, speichern und teilen</b> → <b>Seite als App installieren</b>.',
+                pc: '<b>Windows-PC</b>: in <b>Edge</b> Menü <b>…</b> → <b>Apps</b> → <b>Diese Website als App installieren</b>. In <b>Chrome</b> Menü <b>⋮</b> → <b>Streamen, speichern und teilen</b> → <b>Seite als App installieren</b>.'
+            },
+            zh: {
+                ios: '<b>iPhone / iPad</b>：用 <b>Safari</b> 打开页面，点 <b>分享</b>（带向上箭头的方框），选 <b>添加到主屏幕</b>，再点 <b>添加</b>。',
+                android: '<b>Android</b>：在 <b>Chrome</b> 中点右上角菜单 <b>⋮</b> → <b>添加到主屏幕</b>（或 <b>安装应用</b>），然后确认。',
+                mac: '<b>Mac</b>：在 <b>Safari</b> 中选菜单 <b>文件</b> → <b>添加到程序坞</b>。在 <b>Chrome</b> 中点菜单 <b>⋮</b> → <b>投放、保存和分享</b> → <b>将网页安装为应用</b>。',
+                pc: '<b>Windows 电脑</b>：在 <b>Edge</b> 中点菜单 <b>…</b> → <b>应用</b> → <b>将此站点作为应用安装</b>。在 <b>Chrome</b> 中点菜单 <b>⋮</b> → <b>投放、保存和分享</b> → <b>将网页安装为应用</b>。'
+            },
             it: {
                 ios: '<b>iPhone / iPad</b>: apri la pagina in <b>Safari</b>, tocca il pulsante <b>Condividi</b> (il quadrato con la freccia in su) e scegli <b>Aggiungi alla schermata Home</b>, poi <b>Aggiungi</b>. Se non vedi la voce, scorri l’elenco verso il basso.',
                 android: '<b>Android</b>: in <b>Chrome</b> tocca il menu <b>⋮</b> in alto a destra e scegli <b>Aggiungi a schermata Home</b> (o <b>Installa app</b>), poi conferma. In <b>Samsung Internet</b>: menu <b>≡</b> → <b>Aggiungi pagina a</b> → <b>Schermata Home</b>.',
@@ -1669,17 +1830,33 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         };
 
         function testiCondivisione() {
-            return currentLang === 'it' ? {
-                titolo: 'Condividi o salva sulla Home', condividi: 'Condividi il link', copia: 'Copia il link',
-                home: 'Aggiungi alla schermata Home', copiato: 'Link copiato', nonCopiato: 'Copia non riuscita: ',
-                tutti: 'Istruzioni per tutti i dispositivi', giaApp: 'Il menu è già aperto come app.',
-                installata: 'Menu installato', testo: 'Menu della mensa IMT - Pranzo e Cena'
-            } : {
-                titolo: 'Share or save to Home screen', condividi: 'Share the link', copia: 'Copy the link',
-                home: 'Add to Home screen', copiato: 'Link copied', nonCopiato: 'Copy failed: ',
-                tutti: 'Instructions for all devices', giaApp: 'The menu is already open as an app.',
-                installata: 'Menu installed', testo: 'IMT canteen menu - Lunch and Dinner'
+            const t = {
+                it: { titolo: 'Condividi o salva sulla Home', condividi: 'Condividi il link', copia: 'Copia il link',
+                      home: 'Aggiungi alla schermata Home', copiato: 'Link copiato', nonCopiato: 'Copia non riuscita: ',
+                      tutti: 'Istruzioni per tutti i dispositivi', giaApp: 'Il menu è già aperto come app.',
+                      installata: 'Menu installato', testo: 'Menu della mensa IMT - Pranzo e Cena' },
+                en: { titolo: 'Share or save to Home screen', condividi: 'Share the link', copia: 'Copy the link',
+                      home: 'Add to Home screen', copiato: 'Link copied', nonCopiato: 'Copy failed: ',
+                      tutti: 'Instructions for all devices', giaApp: 'The menu is already open as an app.',
+                      installata: 'Menu installed', testo: 'IMT canteen menu - Lunch and Dinner' },
+                fr: { titolo: "Partager ou ajouter à l'écran d'accueil", condividi: 'Partager le lien', copia: 'Copier le lien',
+                      home: "Ajouter à l'écran d'accueil", copiato: 'Lien copié', nonCopiato: 'Copie impossible : ',
+                      tutti: 'Instructions pour tous les appareils', giaApp: 'Le menu est déjà ouvert comme application.',
+                      installata: 'Menu installé', testo: 'Menu de la cantine IMT - Déjeuner et dîner' },
+                es: { titolo: 'Compartir o añadir a la pantalla de inicio', condividi: 'Compartir el enlace', copia: 'Copiar el enlace',
+                      home: 'Añadir a la pantalla de inicio', copiato: 'Enlace copiado', nonCopiato: 'No se pudo copiar: ',
+                      tutti: 'Instrucciones para todos los dispositivos', giaApp: 'El menú ya está abierto como app.',
+                      installata: 'Menú instalado', testo: 'Menú del comedor IMT - Almuerzo y cena' },
+                de: { titolo: 'Teilen oder zum Home-Bildschirm', condividi: 'Link teilen', copia: 'Link kopieren',
+                      home: 'Zum Home-Bildschirm hinzufügen', copiato: 'Link kopiert', nonCopiato: 'Kopieren fehlgeschlagen: ',
+                      tutti: 'Anleitung für alle Geräte', giaApp: 'Das Menü ist bereits als App geöffnet.',
+                      installata: 'Menü installiert', testo: 'Speiseplan der IMT-Mensa - Mittag- und Abendessen' },
+                zh: { titolo: '分享或添加到主屏幕', condividi: '分享链接', copia: '复制链接',
+                      home: '添加到主屏幕', copiato: '链接已复制', nonCopiato: '复制失败：',
+                      tutti: '所有设备的说明', giaApp: '菜单已作为应用打开。',
+                      installata: '菜单已安装', testo: 'IMT食堂菜单 - 午餐和晚餐' }
             };
+            return t[currentLang] || t.en;
         }
 
         function piattaforma() {
@@ -1712,7 +1889,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             document.getElementById('share-msg').textContent = '';
             document.getElementById('share-help').innerHTML = '';
             document.getElementById('share-all-title').textContent = t.tutti;
-            const ist = ISTRUZIONI_HOME[currentLang];
+            const ist = ISTRUZIONI_HOME[currentLang] || ISTRUZIONI_HOME.en;
             document.getElementById('share-all').innerHTML = ['ios', 'android', 'mac', 'pc'].map(p => '<p>' + ist[p] + '</p>').join('');
             if (window.speechSynthesis && window.speechSynthesis.speaking) window.speechSynthesis.cancel();
             fermaAudio();
@@ -1734,7 +1911,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             if (leggiLingua() || sessionStorage.getItem('savedLang')) return;
             try {
                 const l = await contatoreFb('lingua/' + contatoreId);
-                if ((l === 'it' || l === 'en') && !leggiLingua()) {
+                if (LINGUE.includes(l) && !leggiLingua()) {
                     salvaLingua(l);
                     if (l !== currentLang) { currentLang = l; renderMeal(currentIndex); aggiornaBandiere(); }
                 }
@@ -1742,18 +1919,17 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         }
 
         // ---- Bandierine della lingua ----
-        function scegliLingua(lingua) {
-            if (lingua !== currentLang) toggleLanguage();
-        }
-
         function aggiornaBandiere() {
-            ['it', 'en'].forEach(l => document.getElementById('bandiera-' + l).classList.toggle('attiva', l === currentLang));
+            const b = document.getElementById('bandiera-lingua');
+            b.innerHTML = BANDIERE[currentLang] + '<span>' + currentLang.toUpperCase() + '</span>';
+            b.title = NOMI_LINGUE[currentLang] + ' · ' + tx('cambia lingua', 'change language', 'changer de langue', 'cambiar idioma', 'Sprache ändern', '切换语言');
+            document.documentElement.lang = currentLang;
         }
 
         // ---- Tabella dei dispositivi registrati ----
         function apriUtenti() {
             if (!contatoreId) return;
-            document.getElementById('utenti-title').textContent = currentLang === 'it' ? 'Dispositivi registrati' : 'Registered devices';
+            document.getElementById('utenti-title').textContent = tx('Dispositivi registrati', 'Registered devices', 'Appareils enregistrés', 'Dispositivos registrados', 'Registrierte Geräte', '已登记的设备');
             document.getElementById('utenti-overlay').classList.remove('hidden');
             aggiornaUtenti();
         }
@@ -1784,17 +1960,18 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                     .filter(([codice, t]) => typeof t === 'number')
                     .map(([codice, t]) => ({ codice, t, on: collegato(codice) || codice === contatoreId }))
                     .sort((a, b) => (b.on - a.on) || (b.t - a.t));
-                document.getElementById('utenti-title').textContent = (it ? 'Dispositivi registrati: ' : 'Registered devices: ') + righe.length.toLocaleString(it ? 'it-IT' : 'en-GB');
-                const GS = it ? ['Do', 'Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+                document.getElementById('utenti-title').textContent = (tx('Dispositivi registrati: ', 'Registered devices: ', "Appareils enregistrés : ", "Dispositivos registrados: ", "Registrierte Geräte: ", "已登记的设备：")) + righe.length.toLocaleString(loc());
+                const GS = [...Array(7)].map((_, k) => new Date(2026, 10, 29 + k).toLocaleDateString(loc(), { weekday: 'short' }).replace('.', '').slice(0, currentLang === 'zh' ? 2 : 2));
                 const due = x => String(x).padStart(2, '0');
                 const quando = t => {   // GS GG/MM/AAAA HH:MM
                     const d = new Date(t);
                     return GS[d.getDay()] + ' ' + due(d.getDate()) + '/' + due(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + due(d.getHours()) + ':' + due(d.getMinutes());
                 };
                 // lingua di ogni dispositivo (in uso o l'ultima usata); senza indicazioni vale IT.
-                // IT sempre in blu, EN sempre in verde, collegato o no.
+                // IT sempre in blu, EN sempre in verde (FR viola, ES arancio, DE grigio, ZH rosso), collegato o no.
                 const cellaLingua = r => {
-                    const l = (r.codice === contatoreId ? currentLang : (lingue || {})[r.codice]) === 'en' ? 'en' : 'it';
+                    const x = r.codice === contatoreId ? currentLang : (lingue || {})[r.codice];
+                    const l = LINGUE.includes(x) ? x : 'it';
                     return '<td class="lingua"><span class="l-' + l + '">' + l.toUpperCase() + '</span></td>';
                 };
                 let n = 0;
@@ -1803,18 +1980,17 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                     const nome = (nomi || {})[r.codice];
                     const classe = r.on ? 'online' : 'offline';
                     if (r.codice === contatoreId) {
-                        const testo = nome ? escHtml(nome) : '<i>' + (it ? 'tocca per dare un nome' : 'tap to set a name') + '</i>';
-                        return '<tr class="' + classe + ' mio" onclick="modificaNome()" title="' + (it ? 'Questo dispositivo: tocca per cambiare il nome' : 'This device: tap to change the name') + '">'
+                        const testo = nome ? escHtml(nome) : '<i>' + (tx('tocca per dare un nome', 'tap to set a name', "touchez pour donner un nom", "toca para poner un nombre", "tippen, um einen Namen zu geben", "点击设置名称")) + '</i>';
+                        return '<tr class="' + classe + ' mio" onclick="modificaNome()" title="' + (tx('Questo dispositivo: tocca per cambiare il nome', 'This device: tap to change the name', "Cet appareil : touchez pour changer le nom", "Este dispositivo: toca para cambiar el nombre", "Dieses Gerät: tippen, um den Namen zu ändern", "本设备：点击更改名称")) + '">'
                             + '<td>' + quando(r.t) + '</td><td class="nome" id="nome-mio" data-nome="' + escHtml(nome || '') + '">' + testo + ' ✎</td>' + cellaLingua(r) + '</tr>';
                     }
                     return '<tr class="' + classe + '"><td>' + quando(r.t) + '</td><td class="nome">' + (nome ? escHtml(nome) : '') + '</td>' + cellaLingua(r) + '</tr>';
                 }).join('');
-                tabella.innerHTML = '<thead><tr><th>' + (it ? 'Data e ora' : 'Date and time') + '</th><th>' + (it ? 'Nome' : 'Name') + '</th><th class="lingua"></th></tr></thead><tbody>' + corpo + '</tbody>';
-                legenda.innerHTML = it
-                    ? '<span class="online">● collegati adesso: ' + n + '</span> &nbsp; <span class="offline">● non collegati: ' + (righe.length - n) + '</span>'
-                    : '<span class="online">● online now: ' + n + '</span> &nbsp; <span class="offline">● offline: ' + (righe.length - n) + '</span>';
+                tabella.innerHTML = '<thead><tr><th>' + (tx('Data e ora', 'Date and time', "Date et heure", "Fecha y hora", "Datum und Uhrzeit", "日期和时间")) + '</th><th>' + (tx('Nome', 'Name', "Nom", "Nombre", "Name", "名称")) + '</th><th class="lingua"></th></tr></thead><tbody>' + corpo + '</tbody>';
+                legenda.innerHTML = '<span class="online">● ' + tx('collegati adesso', 'online now', 'connectés', 'conectados', 'jetzt online', '当前在线') + ': ' + n
+                    + '</span> &nbsp; <span class="offline">● ' + tx('non collegati', 'offline', 'déconnectés', 'desconectados', 'offline', '离线') + ': ' + (righe.length - n) + '</span>';
             } catch (e) {
-                legenda.textContent = it ? 'Elenco non disponibile in questo momento.' : 'List not available right now.';
+                legenda.textContent = tx('Elenco non disponibile in questo momento.', 'List not available right now.', "Liste indisponible pour le moment.", "Lista no disponible en este momento.", "Liste derzeit nicht verfügbar.", "列表暂时无法显示。");
             }
         }
 
@@ -1824,7 +2000,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             if (!cella) return;
             utentiInModifica = true;
             const it = currentLang === 'it';
-            cella.innerHTML = '<div class="nome-modifica"><input id="nome-input" class="nome-input" maxlength="30" placeholder="' + (it ? 'Il tuo nome' : 'Your name') + '">'
+            cella.innerHTML = '<div class="nome-modifica"><input id="nome-input" class="nome-input" maxlength="30" placeholder="' + (tx('Il tuo nome', 'Your name', "Votre nom", "Tu nombre", "Dein Name", "你的名字")) + '">'
                 + '<button class="nome-ok" onclick="event.stopPropagation(); salvaNome()">OK</button></div>';
             const campo = document.getElementById('nome-input');
             campo.value = cella.dataset.nome || '';
@@ -1845,7 +2021,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 if (nome) await contatoreFb('nomi/' + contatoreId, 'PUT', nome);
                 else await contatoreFb('nomi/' + contatoreId, 'DELETE');
             } catch (e) {
-                document.getElementById('utenti-legenda').textContent = currentLang === 'it' ? 'Salvataggio del nome non riuscito.' : 'Could not save the name.';
+                document.getElementById('utenti-legenda').textContent = tx('Salvataggio del nome non riuscito.', 'Could not save the name.', "Impossible d'enregistrer le nom.", 'No se pudo guardar el nombre.', 'Name konnte nicht gespeichert werden.', '名称保存失败。');
             }
             utentiInModifica = false;
             aggiornaUtenti();
@@ -1892,20 +2068,20 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         // Tocco su PDF: si sceglie tra QRCode, Giorno e Settimana
         function menuPdf() {
             const it = currentLang === 'it';
-            const corpo = apriPannello(it ? 'Quale PDF vuoi?' : 'Which PDF do you want?');
+            const corpo = apriPannello(tx('Quale PDF vuoi?', 'Which PDF do you want?', "Quel PDF voulez-vous ?", "¿Qué PDF quieres?", "Welches PDF möchtest du?", "需要哪个PDF？"));
             const lun = isoDi(lunediDi(menuData[currentIndex].date));
             const scelte = [
                 ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>',
-                 it ? 'QRCode' : 'QR code',
-                 it ? 'Avviso da affiggere, con il QR code della pagina in sei lingue' : 'Notice to put up, with the page QR code in six languages',
+                 tx('QRCode', 'QR code', "QR code", "Código QR", "QR-Code", "二维码"),
+                 tx('Avviso da affiggere, con il QR code della pagina in sei lingue', 'Notice to put up, with the page QR code in six languages', "Affiche à poser, avec le QR code de la page en six langues", "Aviso para colgar, con el código QR de la página en seis idiomas", "Aushang mit dem QR-Code der Seite in sechs Sprachen", "可张贴的通知，含页面二维码，六种语言"),
                  () => pdfFileOFoglio(PDF_EXTRA.qr, 'Menu-IMT-QRCode.pdf', apriFoglioQr)],
                 ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
-                 it ? 'Giorno' : 'Day',
-                 (it ? 'Il menu di questo pasto: ' : 'This meal: ') + dataBreve(currentIndex),
+                 tx('Giorno', 'Day', "Jour", "Día", "Tag", "当天"),
+                 (tx('Il menu di questo pasto: ', 'This meal: ', "Ce repas : ", "Esta comida: ", "Diese Mahlzeit: ", "本餐：")) + dataBreve(currentIndex),
                  () => { const meal = menuData[currentIndex]; pdfFileOFoglio(meal.pdf, `Menu-IMT-${meal.date}-${meal.type.toLowerCase()}.pdf`, apriPdf); }],
                 ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
-                 it ? 'Settimana' : 'Week',
-                 (it ? 'Tutto il menu della settimana, in italiano: ' : 'The whole week, in English: ') + intervalloSettimana(lun, currentLang),
+                 tx('Settimana', 'Week', "Semaine", "Semana", "Woche", "本周"),
+                 tx('Tutto il menu della settimana, in italiano: ', 'The whole week, in English: ', 'Toute la semaine, en français : ', 'Toda la semana, en español: ', 'Die ganze Woche, auf Deutsch: ', '整周菜单（中文）：') + intervalloSettimana(lun, currentLang),
                  () => pdfFileOFoglio(PDF_EXTRA.settimane[lun + '|' + currentLang], `Menu-IMT-settimana-${lun}-${currentLang}.pdf`, () => apriFoglioSettimana(lun, currentLang))]
             ];
             scelte.forEach(([icona, titolo, desc, azione]) => {
@@ -1926,9 +2102,9 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             foglio.style.removeProperty('--pdf-fs');
             foglio.innerHTML = html;
             document.getElementById('pdf-stampa').textContent = appIos()
-                ? (isIt ? 'Condividi / Stampa' : 'Share / Print')
-                : (isIt ? 'Stampa / Salva PDF' : 'Print / Save PDF');
-            document.getElementById('pdf-esci').textContent = isIt ? 'Esci' : 'Exit';
+                ? (tx('Condividi / Stampa', 'Share / Print', "Partager / Imprimer", "Compartir / Imprimir", "Teilen / Drucken", "分享 / 打印"))
+                : (tx('Stampa / Salva PDF', 'Print / Save PDF', "Imprimer / Enregistrer PDF", "Imprimir / Guardar PDF", "Drucken / PDF speichern", "打印 / 保存PDF"));
+            document.getElementById('pdf-esci').textContent = tx('Esci', 'Exit', "Quitter", "Salir", "Schließen", "退出");
             document.getElementById('pdf-overlay').classList.remove('hidden');
             document.body.classList.add('stampa-pdf');
             document.body.style.overflow = 'hidden';
@@ -1961,34 +2137,34 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         // Foglio Settimana: da lunedì a domenica, pranzo e cena, nella lingua scelta; il testo si
         // rimpicciolisce da solo quanto basta perché tutto stia su un solo foglio A4
         function intervalloSettimana(lunIso, lingua) {
-            const loc = lingua === 'it' ? 'it-IT' : 'en-GB';
+            const lc = loc(lingua);
             const a = new Date(lunIso + 'T12:00:00'), b = new Date(a); b.setDate(b.getDate() + 6);
-            return a.toLocaleDateString(loc, { day: 'numeric', month: 'long' }) + ' – ' + b.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' });
+            return a.toLocaleDateString(lc, { day: 'numeric', month: 'long' }) + ' – ' + b.toLocaleDateString(lc, { day: 'numeric', month: 'long', year: 'numeric' });
         }
         function apriFoglioSettimana(lunIso, lingua) {
             lingua = lingua || currentLang;
-            const it = lingua === 'it', loc = it ? 'it-IT' : 'en-GB';
+            const lc = loc(lingua), T = (...v) => txl(lingua, ...v);
             const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-            const etichette = it ? { Primi: 'Primi', Secondi: 'Secondi', Contorno: 'Contorni', Frutta: 'Dessert' }
-                                 : { Primi: 'First', Secondi: 'Main', Contorno: 'Sides', Frutta: 'Dessert' };
+            const etichette = { Primi: T('Primi', 'First', 'Entrées', 'Primeros', 'Erste', '第一道'), Secondi: T('Secondi', 'Main', 'Plats', 'Segundos', 'Haupt', '主菜'),
+                                Contorno: T('Contorni', 'Sides', 'Accomp.', 'Guarn.', 'Beilagen', '配菜'), Frutta: T('Dessert', 'Dessert', 'Dessert', 'Postre', 'Dessert', '甜点') };
             const giorni = [...Array(7)].map((_, k) => { const d = new Date(lunIso + 'T12:00:00'); d.setDate(d.getDate() + k); return d; });
             const pastiSett = [];
             let righe = '';
             giorni.forEach(d => {
                 const iso = isoDi(d);
-                const nomeG = d.toLocaleDateString(loc, { weekday: 'short' });
-                righe += `<tr><td class="pdf-sett-giorno">${esc(nomeG.charAt(0).toUpperCase() + nomeG.slice(1))}<span>${esc(d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }))}</span></td>`;
+                const nomeG = d.toLocaleDateString(lc, { weekday: 'short' });
+                righe += `<tr><td class="pdf-sett-giorno">${esc(nomeG.charAt(0).toUpperCase() + nomeG.slice(1))}<span>${esc(d.toLocaleDateString(lc, { day: 'numeric', month: 'short' }))}</span></td>`;
                 ['pranzo', 'cena'].forEach(tipo => {
                     const meal = menuData.find(m => m.date === iso && m.type.toLowerCase() === tipo);
                     if (!meal) { righe += '<td style="text-align: center">—</td>'; return; }
                     pastiSett.push(meal);
                     let cella = '';
                     PORTATE_DATI.forEach(p => {
-                        const base = meal[p + '_it'] || [], trad = meal[p + '_' + lingua] || base;
-                        const piatti = base.map((h, k) => /<(strong|b)>/i.test(h) ? bellaMaiuscola(testoPiatto(trad[k] || h)) : null).filter(Boolean);
-                        if (piatti.length) cella += `<div class="pdf-sett-riga"><span class="pdf-sett-port">${etichette[p]}</span>${piatti.map(esc).join(' · ')}</div>`;
+                        const base = meal[p + '_it'] || [], trad = piatti(meal, p, lingua);
+                        const delGiorno = base.map((h, k) => /<(strong|b)>/i.test(h) ? bellaMaiuscola(testoPiatto(trad[k] || h)) : null).filter(Boolean);
+                        if (delGiorno.length) cella += `<div class="pdf-sett-riga"><span class="pdf-sett-port">${etichette[p]}</span>${delGiorno.map(esc).join(lingua === 'zh' ? '、' : ' · ')}</div>`;
                     });
-                    righe += `<td>${cella || (it ? 'solo alternative fisse' : 'fixed alternatives only')}</td>`;
+                    righe += `<td>${cella || T('solo alternative fisse', 'fixed alternatives only', 'seulement les plats fixes', 'solo platos fijos', 'nur feste Alternativen', '仅固定菜品')}</td>`;
                 });
                 righe += '</tr>';
             });
@@ -1999,7 +2175,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 pastiSett.forEach(meal => {
                     const visti = new Set();
                     PORTATE_DATI.forEach(p => {
-                        const base = meal[p + '_it'] || [], trad = meal[p + '_' + lingua] || base;
+                        const base = meal[p + '_it'] || [], trad = piatti(meal, p, lingua);
                         base.forEach((h, k) => {
                             if (/<(strong|b)>/i.test(h)) return;
                             const c = chiavePiatto(h);
@@ -2014,15 +2190,19 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             }
             const qr = document.getElementById('pdf-qr').innerHTML.trim();
             mostraFoglioPdf(
-                `<div class="pdf-testa pdf-sett-testa"><div class="pdf-tipo">IMT - ${it ? 'MENU DELLA SETTIMANA' : 'WEEKLY MENU'}</div>` +
+                `<div class="pdf-testa pdf-sett-testa"><div class="pdf-tipo">IMT - ${T('MENU DELLA SETTIMANA', 'WEEKLY MENU', 'MENU DE LA SEMAINE', 'MENÚ SEMANAL', 'WOCHENMENÜ', '本周菜单')}</div>` +
                 `<div class="pdf-data">${esc(intervalloSettimana(lunIso, lingua))}</div></div>` +
                 `<div class="pdf-sett-corpo"><table class="pdf-sett"><thead><tr><th class="pdf-sett-vuota"></th>` +
-                `<th class="pdf-sett-pranzo">${it ? 'Pranzo' : 'Lunch'}</th><th class="pdf-sett-cena">${it ? 'Cena' : 'Dinner'}</th></tr></thead>` +
+                `<th class="pdf-sett-pranzo">${T('Pranzo', 'Lunch', 'Déjeuner', 'Almuerzo', 'Mittagessen', '午餐')}</th><th class="pdf-sett-cena">${T('Cena', 'Dinner', 'Dîner', 'Cena', 'Abendessen', '晚餐')}</th></tr></thead>` +
                 `<tbody>${righe}</tbody></table></div>` +
                 `<div class="pdf-sett-fissi"><div>` +
-                (fissi.length ? `<b>${it ? 'Tutti i giorni anche:' : 'Also available every day:'}</b> ${fissi.map(esc).join(' · ')}. ` : '') +
-                (it ? 'In tabella i piatti del giorno. Menu sempre aggiornato, lettura vocale e altre lingue: inquadra il QR code.'
-                    : 'The table shows the daily dishes. Always up-to-date menu, read-aloud and other languages: scan the QR code.') +
+                (fissi.length ? `<b>${T('Tutti i giorni anche:', 'Also available every day:', 'Tous les jours aussi :', 'Todos los días también:', 'Jeden Tag außerdem:', '每天还供应：')}</b> ${fissi.map(esc).join(lingua === 'zh' ? '、' : ' · ')}. ` : '') +
+                T('In tabella i piatti del giorno. Menu sempre aggiornato e in sei lingue: inquadra il QR code.',
+                  'The table shows the daily dishes. Always up-to-date menu in six languages: scan the QR code.',
+                  'Le tableau montre les plats du jour. Menu toujours à jour, en six langues : scannez le QR code.',
+                  'En la tabla, los platos del día. Menú siempre actualizado y en seis idiomas: escanea el código QR.',
+                  'Die Tabelle zeigt die Tagesgerichte. Immer aktueller Speiseplan in sechs Sprachen: QR-Code scannen.',
+                  '表中为每日菜品。最新菜单（六种语言）：请扫描二维码。') +
                 `</div>${qr}</div>` +
                 `<div class="pdf-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`,
                 'pdf-settfoglio');
@@ -2092,8 +2272,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                     return;
                 }
                 const isIt = currentLang === 'it';
-                alert(isIt ? 'Il file PDF non è ancora pronto: riprova tra un attimo (serve la connessione).'
-                           : 'The PDF file is not ready yet: try again in a moment (a connection is needed).');
+                alert(tx('Il file PDF non è ancora pronto: riprova tra un attimo (serve la connessione).', 'The PDF file is not ready yet: try again in a moment (a connection is needed).', "Le fichier PDF n'est pas encore prêt : réessayez dans un instant (connexion nécessaire).", "El archivo PDF aún no está listo: inténtalo en un momento (hace falta conexión).", "Die PDF-Datei ist noch nicht bereit: gleich noch einmal versuchen (Verbindung nötig).", "PDF文件尚未准备好：请稍后重试（需要网络）。"));
                 return;
             }
             window.print();
@@ -2152,7 +2331,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 if (svg) box.innerHTML = svg;
                 else { const t = document.createElement('div'); t.className = 'qr-testo'; t.textContent = PAGINA_URL; box.appendChild(t); }
             }
-            document.getElementById('qr-esci').textContent = currentLang === 'it' ? 'Esci' : 'Exit';
+            document.getElementById('qr-esci').textContent = tx('Esci', 'Exit', 'Quitter', 'Salir', 'Schließen', '退出');
             const ov = document.getElementById('qr-overlay');
             ov.classList.remove('hidden');
             document.body.style.overflow = 'hidden';
@@ -2213,7 +2392,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 it.forEach((h, k) => {
                     const chiave = chiavePiatto(h);
                     if (!chiave) return;
-                    if (!m.has(chiave)) m.set(chiave, { chiave, it: bellaMaiuscola(testoPiatto(h)), en: bellaMaiuscola(testoPiatto(en[k] || h)), delGiorno: /<(strong|b)>/i.test(h), pasti: [] });
+                    if (!m.has(chiave)) m.set(chiave, { chiave, chiaveDiz: h.replace(/<\\/?strong>/gi, ''), it: bellaMaiuscola(testoPiatto(h)), en: bellaMaiuscola(testoPiatto(en[k] || h)), delGiorno: /<(strong|b)>/i.test(h), pasti: [] });
                     const voce = m.get(chiave);
                     if (voce.pasti[voce.pasti.length - 1] !== i) voce.pasti.push(i);
                 });
@@ -2231,18 +2410,24 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             salvaPreferiti(l);
             renderMeal(currentIndex, null);
         }
-        function nomePiatto(v) { return currentLang === 'it' ? v.it : v.en; }
+        function nomePiatto(v, l) {
+            l = l || currentLang;
+            if (l === 'it') return v.it;
+            if (l === 'en') return v.en;
+            const voce = DIZ_PIATTI[v.chiaveDiz];
+            return voce && voce[l] ? testoPiatto(voce[l]) : v.en;
+        }
         function dataBreve(i) {
             const meal = menuData[i], it = currentLang === 'it';
             const oggi = oggiIso();
             const dom = new Date(); dom.setDate(dom.getDate() + 1);
             const domani = `${dom.getFullYear()}-${String(dom.getMonth() + 1).padStart(2, '0')}-${String(dom.getDate()).padStart(2, '0')}`;
             let giorno;
-            if (meal.date === oggi) giorno = it ? 'oggi' : 'today';
-            else if (meal.date === domani) giorno = it ? 'domani' : 'tomorrow';
-            else giorno = new Date(meal.date + 'T12:00:00').toLocaleDateString(it ? 'it-IT' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+            if (meal.date === oggi) giorno = tx('oggi', 'today', "aujourd'hui", "hoy", "heute", "今天");
+            else if (meal.date === domani) giorno = tx('domani', 'tomorrow', "demain", "mañana", "morgen", "明天");
+            else giorno = new Date(meal.date + 'T12:00:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' });
             const pranzo = meal.type.toLowerCase() === 'pranzo';
-            return giorno + (it ? (pranzo ? ' a pranzo' : ' a cena') : (pranzo ? ', lunch' : ', dinner'));
+            return giorno + tx(pranzo ? ' a pranzo' : ' a cena', pranzo ? ', lunch' : ', dinner', pranzo ? ', déjeuner' : ', dîner', pranzo ? ', almuerzo' : ', cena', pranzo ? ', Mittagessen' : ', Abendessen', pranzo ? ' 午餐' : ' 晚餐');
         }
         function vaiAPasto(i) {
             chiudiPannello();
@@ -2270,7 +2455,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             const pref = ePreferito(v.chiave);
             stella.className = 'stella' + (pref ? ' on' : '');
             stella.textContent = pref ? '★' : '☆';
-            stella.title = pref ? (it ? 'Togli dai preferiti' : 'Remove from favourites') : (it ? 'Aggiungi ai preferiti' : 'Add to favourites');
+            stella.title = pref ? (tx('Togli dai preferiti', 'Remove from favourites', "Retirer des favoris", "Quitar de favoritos", "Aus Favoriten entfernen", "从收藏中移除")) : (tx('Aggiungi ai preferiti', 'Add to favourites', "Ajouter aux favoris", "Añadir a favoritos", "Zu Favoriten hinzufügen", "加入收藏"));
             stella.onclick = () => {
                 cambiaPreferito(v.chiave);
                 const ora = ePreferito(v.chiave);
@@ -2283,16 +2468,16 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             const date = document.createElement('div'); date.className = 'piatto-date';
             const prossimi = v.pasti.filter(i => i >= inizio);
             if (!v.delGiorno && prossimi.length > 6) {
-                date.textContent = it ? 'Alternativa fissa: c\\'è a ogni pasto.' : 'Fixed alternative: available at every meal.';
+                date.textContent = tx("Alternativa fissa: c'è a ogni pasto.", 'Fixed alternative: available at every meal.', 'Plat fixe : disponible à chaque repas.', 'Plato fijo: disponible en cada comida.', 'Feste Alternative: bei jeder Mahlzeit.', '固定菜品：每餐都有。');
             } else if (!prossimi.length) {
-                date.textContent = it ? 'Non più in programma in questa stagione.' : 'No longer scheduled this season.';
+                date.textContent = tx('Non più in programma in questa stagione.', 'No longer scheduled this season.', "Plus au programme cette saison.", "Ya no está previsto esta temporada.", "In dieser Saison nicht mehr geplant.", "本季不再供应。");
             } else {
                 prossimi.slice(0, 8).forEach((i, k) => {
                     if (k) date.appendChild(document.createTextNode(' · '));
                     const a = document.createElement('a'); a.textContent = dataBreve(i); a.onclick = () => vaiAPasto(i);
                     date.appendChild(a);
                 });
-                if (prossimi.length > 8) date.appendChild(document.createTextNode(it ? ` · e altre ${prossimi.length - 8} volte` : ` · and ${prossimi.length - 8} more`));
+                if (prossimi.length > 8) date.appendChild(document.createTextNode(tx(` · e altre ${prossimi.length - 8} volte`, ` · and ${prossimi.length - 8} more`, ` · et ${prossimi.length - 8} autres fois`, ` · y ${prossimi.length - 8} veces más`, ` · und ${prossimi.length - 8} weitere Male`, ` · 另有${prossimi.length - 8}次`)));
             }
             testo.appendChild(nome); testo.appendChild(date);
             riga.appendChild(stella); riga.appendChild(testo);
@@ -2301,13 +2486,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         function apriCerca() {
             const it = currentLang === 'it';
-            const corpo = apriPannello(it ? 'Cerca un piatto' : 'Find a dish');
+            const corpo = apriPannello(tx('Cerca un piatto', 'Find a dish', "Rechercher un plat", "Buscar un plato", "Gericht suchen", "搜索菜品"));
             const input = document.createElement('input');
             input.type = 'search'; input.className = 'cerca-input'; input.autocomplete = 'off';
-            input.placeholder = it ? 'Scrivi un piatto, per esempio pizza' : 'Type a dish, e.g. pizza';
+            input.placeholder = tx('Scrivi un piatto, per esempio pizza', 'Type a dish, e.g. pizza', "Tapez un plat, par exemple pizza", "Escribe un plato, por ejemplo pizza", "Gericht eingeben, z. B. Pizza", "输入菜名，例如 披萨");
             const nota = document.createElement('div'); nota.className = 'pannello-nota';
-            nota.textContent = it ? 'Tocca una data per aprire quel pasto, la stellina per aggiungere il piatto ai preferiti.'
-                                  : 'Tap a date to open that meal, the star to add the dish to your favourites.';
+            nota.textContent = tx('Tocca una data per aprire quel pasto, la stellina per aggiungere il piatto ai preferiti.', 'Tap a date to open that meal, the star to add the dish to your favourites.', "Touchez une date pour ouvrir ce repas, l'étoile pour ajouter le plat aux favoris.", "Toca una fecha para abrir esa comida y la estrella para añadir el plato a favoritos.", "Tippe auf ein Datum, um die Mahlzeit zu öffnen, auf den Stern für die Favoriten.", "点日期打开该餐，点星号把菜品加入收藏。");
             const ris = document.createElement('div');
             corpo.appendChild(input); corpo.appendChild(nota); corpo.appendChild(ris);
             const inizio = primoPastoDaOggi();
@@ -2315,12 +2499,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 ris.innerHTML = '';
                 const q = chiavePiatto(input.value);
                 if (q.length < 2) return;
-                const trovati = [...indice().values()].filter(v => v.chiave.includes(q) || chiavePiatto(v.en).includes(q));
+                const trovati = [...indice().values()].filter(v => v.chiave.includes(q) || chiavePiatto(v.en).includes(q) || chiavePiatto(nomePiatto(v)).includes(q));
                 trovati.sort((a, b) => {
                     const pa = a.pasti.find(i => i >= inizio), pb = b.pasti.find(i => i >= inizio);
                     return (pa === undefined ? 1e9 : pa) - (pb === undefined ? 1e9 : pb) || nomePiatto(a).localeCompare(nomePiatto(b));
                 });
-                if (!trovati.length) { ris.textContent = it ? 'Nessun piatto trovato.' : 'No dishes found.'; return; }
+                if (!trovati.length) { ris.textContent = tx('Nessun piatto trovato.', 'No dishes found.', "Aucun plat trouvé.", "Ningún plato encontrado.", "Kein Gericht gefunden.", "未找到菜品。"); return; }
                 trovati.slice(0, 40).forEach(v => ris.appendChild(rigaPiatto(v, inizio)));
             };
             input.onkeydown = e => { if (e.key === 'Escape') chiudiPannello(); };
@@ -2329,19 +2513,17 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         function apriPreferiti() {
             const it = currentLang === 'it';
-            const corpo = apriPannello(it ? 'I tuoi piatti preferiti' : 'Your favourite dishes');
+            const corpo = apriPannello(tx('I tuoi piatti preferiti', 'Your favourite dishes', "Vos plats favoris", "Tus platos favoritos", "Deine Lieblingsgerichte", "我收藏的菜品"));
             const idx = indice(), inizio = primoPastoDaOggi();
             const voci = leggiPreferiti().map(k => idx.get(k)).filter(Boolean);
             const nota = document.createElement('div'); nota.className = 'pannello-nota';
             nota.textContent = voci.length
-                ? (it ? 'Nel menu i preferiti sono evidenziati con ⭐. Tocca la stellina per toglierne uno, una data per aprire quel pasto.'
-                      : 'Favourites are highlighted with ⭐ in the menu. Tap the star to remove one, a date to open that meal.')
-                : (it ? 'Non hai ancora preferiti. Usa 🔍 Cerca, trova un piatto e tocca la stellina ☆ accanto al nome.'
-                      : 'No favourites yet. Use 🔍 Find, look up a dish and tap the star ☆ next to its name.');
+                ? (tx('Nel menu i preferiti sono evidenziati con ⭐. Tocca la stellina per toglierne uno, una data per aprire quel pasto.', 'Favourites are highlighted with ⭐ in the menu. Tap the star to remove one, a date to open that meal.', "Dans le menu, les favoris sont marqués d'une ⭐. Touchez l'étoile pour en retirer un, une date pour ouvrir ce repas.", "En el menú los favoritos llevan ⭐. Toca la estrella para quitar uno y una fecha para abrir esa comida.", "Im Menü sind Favoriten mit ⭐ markiert. Tippe auf den Stern zum Entfernen, auf ein Datum zum Öffnen.", "菜单中收藏的菜品带⭐。点星号可取消，点日期打开该餐。"))
+                : (tx('Non hai ancora preferiti. Usa 🔍 Cerca, trova un piatto e tocca la stellina ☆ accanto al nome.', 'No favourites yet. Use 🔍 Find, look up a dish and tap the star ☆ next to its name.', "Pas encore de favoris. Utilisez 🔍 Rechercher, trouvez un plat et touchez l'étoile ☆ à côté du nom.", "Aún no tienes favoritos. Usa 🔍 Buscar, encuentra un plato y toca la estrella ☆ junto al nombre.", "Noch keine Favoriten. Nutze 🔍 Suchen, finde ein Gericht und tippe auf den Stern ☆ neben dem Namen.", "还没有收藏。用 🔍 搜索 找到菜品，点名称旁的星号 ☆。"));
             corpo.appendChild(nota);
             voci.forEach(v => corpo.appendChild(rigaPiatto(v, inizio)));
             if (!voci.length) {
-                const b = document.createElement('button'); b.className = 'share-action'; b.textContent = it ? '🔍 Cerca un piatto' : '🔍 Find a dish';
+                const b = document.createElement('button'); b.className = 'share-action'; b.textContent = tx('🔍 Cerca un piatto', '🔍 Find a dish', "🔍 Rechercher un plat", "🔍 Buscar un plato", "🔍 Gericht suchen", "🔍 搜索菜品");
                 b.onclick = apriCerca; corpo.appendChild(b);
             }
         }
@@ -2365,9 +2547,9 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         function aggiornaStrumenti() {
             const it = currentLang === 'it';
-            document.getElementById('btn-cerca').textContent = it ? '🔍 Cerca' : '🔍 Find';
-            document.getElementById('btn-preferiti').textContent = it ? '⭐ Preferiti' : '⭐ Favourites';
-            document.getElementById('btn-settimana').textContent = it ? '📅 Settimana' : '📅 Week';
+            document.getElementById('btn-cerca').textContent = tx('🔍 Cerca', '🔍 Find', "🔍 Rechercher", "🔍 Buscar", "🔍 Suchen", "🔍 搜索");
+            document.getElementById('btn-preferiti').textContent = tx('⭐ Preferiti', '⭐ Favourites', "⭐ Favoris", "⭐ Favoritos", "⭐ Favoriten", "⭐ 收藏");
+            document.getElementById('btn-settimana').textContent = tx('📅 Settimana', '📅 Week', "📅 Semaine", "📅 Semana", "📅 Woche", "📅 本周");
             aggiornaAvvisoPref();
             if (typeof codaMostra === 'function' && codaUltimoControllo) codaMostra();
         }
@@ -2382,8 +2564,8 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         }
         function cambiaSettimana(passo) { lunediSettimana.setDate(lunediSettimana.getDate() + 7 * passo); disegnaSettimana(); }
         function disegnaSettimana() {
-            const it = currentLang === 'it', loc = it ? 'it-IT' : 'en-GB';
-            const corpo = apriPannello(it ? 'Menu della settimana' : 'Weekly menu');
+            const it = currentLang === 'it', lc = loc();
+            const corpo = apriPannello(tx('Menu della settimana', 'Weekly menu', "Menu de la semaine", "Menú de la semana", "Wochenmenü", "本周菜单"));
             const giorni = [...Array(7)].map((_, k) => { const d = new Date(lunediSettimana); d.setDate(d.getDate() + k); return d; });
             const primo = isoDi(giorni[0]), ultimo = isoDi(giorni[6]);
             const nav = document.createElement('div'); nav.className = 'sett-nav';
@@ -2393,7 +2575,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             dopo.disabled = !menuData.some(m => m.date > ultimo);
             const etichetta = document.createElement('span');
             const fmt = { day: 'numeric', month: 'long' };
-            etichetta.textContent = giorni[0].toLocaleDateString(loc, fmt) + ' – ' + giorni[6].toLocaleDateString(loc, fmt);
+            etichetta.textContent = giorni[0].toLocaleDateString(lc, fmt) + ' – ' + giorni[6].toLocaleDateString(lc, fmt);
             nav.appendChild(prima); nav.appendChild(etichetta); nav.appendChild(dopo);
             corpo.appendChild(nav);
             const pref = leggiPreferiti(), oggi = oggiIso();
@@ -2402,19 +2584,19 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 const iso = isoDi(d);
                 const g = document.createElement('div'); g.className = 'sett-giorno' + (iso === oggi ? ' oggi' : '');
                 const data = document.createElement('div'); data.className = 'sett-data';
-                const testoData = d.toLocaleDateString(loc, { weekday: 'short', day: 'numeric' });
+                const testoData = d.toLocaleDateString(lc, { weekday: 'short', day: 'numeric' });
                 data.textContent = testoData.charAt(0).toUpperCase() + testoData.slice(1);
                 g.appendChild(data);
                 ['pranzo', 'cena'].forEach(tipo => {
                     const box = document.createElement('div'); box.className = 'sett-pasto';
-                    const etichetta = it ? (tipo === 'pranzo' ? 'Pranzo' : 'Cena') : (tipo === 'pranzo' ? 'Lunch' : 'Dinner');
+                    const etichetta = tipo === 'pranzo' ? tx('Pranzo', 'Lunch', 'Déjeuner', 'Almuerzo', 'Mittagessen', '午餐') : tx('Cena', 'Dinner', 'Dîner', 'Cena', 'Abendessen', '晚餐');
                     let html = `<div class="sett-tipo ${tipo}">${etichetta}</div>`;
                     const i = menuData.findIndex(m => m.date === iso && m.type.toLowerCase() === tipo);
                     if (i === -1) { box.innerHTML = html + '<div class="sett-vuoto">—</div>'; box.style.cursor = 'default'; g.appendChild(box); return; }
                     const meal = menuData[i];
                     const righe = [];
                     PORTATE_DATI.forEach(p => {
-                        const voci = meal[p + '_it'] || [], trad = meal[p + '_' + currentLang] || voci;
+                        const voci = meal[p + '_it'] || [], trad = piatti(meal, p);
                         voci.forEach((h, k) => {
                             if (!/<(strong|b)>/i.test(h)) return;
                             const nome = bellaMaiuscola(testoPiatto(trad[k] || h)).replace(/</g, '&lt;');
@@ -2422,9 +2604,9 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                             righe.push(`<div class="sett-piatto${pr ? ' pref' : ''}">${nome}${pr ? ' ⭐' : ''}</div>`);
                         });
                     });
-                    box.innerHTML = html + (righe.length ? righe.join('') : `<div class="sett-vuoto">${it ? 'solo alternative fisse' : 'fixed alternatives only'}</div>`);
+                    box.innerHTML = html + (righe.length ? righe.join('') : `<div class="sett-vuoto">${tx('solo alternative fisse', 'fixed alternatives only', "seulement les plats fixes", "solo platos fijos", "nur feste Alternativen", "仅固定菜品")}</div>`);
                     if (i === currentIndex) box.classList.add('attuale');
-                    box.title = it ? 'Apri questo pasto' : 'Open this meal';
+                    box.title = tx('Apri questo pasto', 'Open this meal', "Ouvrir ce repas", "Abrir esta comida", "Diese Mahlzeit öffnen", "打开这一餐");
                     box.onclick = () => vaiAPasto(i);
                     g.appendChild(box);
                 });
@@ -2432,8 +2614,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             });
             corpo.appendChild(lista);
             const nota = document.createElement('div'); nota.className = 'pannello-nota';
-            nota.textContent = it ? 'Solo i piatti del giorno; le alternative fisse ci sono sempre. Tocca un pasto per aprirlo.'
-                                  : 'Daily dishes only; the fixed alternatives are always available. Tap a meal to open it.';
+            nota.textContent = tx('Solo i piatti del giorno; le alternative fisse ci sono sempre. Tocca un pasto per aprirlo.', 'Daily dishes only; the fixed alternatives are always available. Tap a meal to open it.', "Seulement les plats du jour ; les plats fixes sont toujours disponibles. Touchez un repas pour l’ouvrir.", "Solo los platos del día; los platos fijos están siempre. Toca una comida para abrirla.", "Nur die Tagesgerichte; die festen Alternativen gibt es immer. Tippe auf eine Mahlzeit, um sie zu öffnen.", "仅显示每日菜品；固定菜品每天都有。点一餐即可打开。");
             corpo.appendChild(nota);
         }
 
@@ -2475,13 +2656,14 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 try { const scelta = await p.userChoice; if (scelta.outcome === 'accepted') mostraMsgCondivisione(t.installata); } catch (e) {}
                 return;
             }
-            document.getElementById('share-help').innerHTML = ISTRUZIONI_HOME[currentLang][piattaforma()];
+            document.getElementById('share-help').innerHTML = (ISTRUZIONI_HOME[currentLang] || ISTRUZIONI_HOME.en)[piattaforma()];
         }
 
         window.onload = () => {
             // lingua: quella della sessione, altrimenti quella usata l'ultima volta su questo dispositivo
             const linguaIniziale = sessionStorage.getItem('savedLang') || leggiLingua();
-            if (linguaIniziale === 'it' || linguaIniziale === 'en') currentLang = linguaIniziale;
+            if (LINGUE.includes(linguaIniziale)) currentLang = linguaIniziale;
+            if (!VOCI_ATTIVE) { const hc = document.querySelector('.header-center'); hc.removeAttribute('role'); hc.removeAttribute('tabindex'); hc.removeAttribute('title'); hc.removeAttribute('aria-label'); hc.style.cursor = 'default'; }
             let animToPlay = null;
             if (sessionStorage.getItem('justToggled')) { animToPlay = 'lang'; sessionStorage.removeItem('justToggled'); }
             let startIdx = getInitialMealIndex();
@@ -2511,7 +2693,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         return
 
     impronte_manuale = {}
-    if audio:
+    if audio and VOCI_ATTIVE:
         genera_audio(base, blocks)
         if MANUALE_VOCE:
             impronte_manuale = genera_audio_manuale(base)
@@ -2533,6 +2715,9 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                  .replace('__PAGINA_URL__', PAGINA_URL)
                  .replace('__CARTELLA_URL__', CARTELLA_URL)
                  .replace('__PDF_EXTRA__', json.dumps(pdf_extra))
+                 .replace('__VOCI_ATTIVE__', 'true' if VOCI_ATTIVE else 'false')
+                 .replace('__CREDITI_VOCI__', CREDITI_VOCI if VOCI_ATTIVE else '')
+                 .replace('__DIZ_PIATTI__', json.dumps(diz_piatti, ensure_ascii=False))
                  .replace('__JSON_DATA__', json.dumps(blocks)))
 
     # prima scrittura (serve a Playwright per stampare i fogli), poi la versione

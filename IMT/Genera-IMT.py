@@ -1,5 +1,5 @@
 # Nome.py: GeneraMenu.py
-# Ultimo aggiornamento: 29/11/2026 (PDF Giorno: pranzo e cena nella lingua scelta)
+# Ultimo aggiornamento: 29/11/2026 (otto lingue: aggiunti greco e arabo)
 # Descrizione: Legge menu-giornaliero-completo-autunno-2026.xlsx e genera Menu-IMT.html.
 #              Generazione del file menu_siri.json con date multi-formato per evitare
 #              qualsiasi formattazione lato iOS Shortcuts.
@@ -63,12 +63,13 @@
 #              spiega come salvare la pagina sulla Home (PC, Mac, iPhone, Android).
 #              Genera anche manifest.webmanifest, sw.js e le icone (IMT-anteprima.jpg,
 #              IMT-180.png, IMT-192.png, IMT-512.png) a partire da IMT.jpg.
-#              LINGUE: italiano, inglese, francese, spagnolo, tedesco e cinese. La bandiera a
+#              LINGUE: italiano, inglese, francese, spagnolo, tedesco, greco, arabo e cinese
+#              (in quest'ordine; l'arabo si legge da destra a sinistra). La bandiera a
 #              sinistra del contatore apre la finestra di scelta (il tocco sul menu non cambia
 #              più lingua). Piatti in francese/spagnolo/tedesco/cinese da dizionario_lingue.json
-#              (piatto mancante = inglese; --traduci li traduce online). Il foglio Settimana
-#              esiste in tutte e sei le lingue. Nelle regole Firebase il ramo lingua deve
-#              accettare it, en, fr, es, de, zh.
+#              (piatto mancante = inglese; --traduci li traduce online). I fogli Giorno e
+#              Settimana esistono in tutte le lingue. Nelle regole Firebase il ramo lingua deve
+#              accettare it, en, fr, es, de, el, ar, zh.
 #              VOCI: VOCI_ATTIVE = False disattiva la lettura vocale (nessun MP3 usato o creato).
 # File di input: menu-giornaliero-completo-autunno-2026.xlsx
 # File di output: Menu-IMT.html, cartella pdf, menu_siri.json, manifest.webmanifest, sw.js, icone IMT-*
@@ -404,7 +405,7 @@ def genera_audio(base, blocks, prova=False):
 # nessun MP3 e lo script non li crea (pagina più leggera); True = la rimette.
 VOCI_ATTIVE = False
 # Lingue della pagina oltre a italiano e inglese: traduzioni dei piatti in dizionario_lingue.json
-LINGUE_EXTRA = ['fr', 'es', 'de', 'zh']
+LINGUE_EXTRA = ['fr', 'es', 'de', 'el', 'ar', 'zh']
 
 # Altoparlante del manuale sulla riga di "by Mazzarisi": False = disattivato (niente pulsante
 # e niente MP3 del manuale da creare); True = lo rimette.
@@ -550,7 +551,7 @@ def lunedi_di(data_iso):
     return (d - timedelta(days=d.weekday())).isoformat()
 
 
-LINGUE_PDF = ('it', 'en', 'fr', 'es', 'de', 'zh')
+LINGUE_PDF = ('it', 'en', 'fr', 'es', 'de', 'el', 'ar', 'zh')
 
 
 def assegna_pdf_extra(blocks, impronta_pagina, diz_piatti):
@@ -745,12 +746,13 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
             diz_lingue = json.loads(file_lingue.read_text(encoding='utf-8'))
         except Exception:
             print('dizionario_lingue.json non leggibile: piatti in inglese nelle altre lingue')
-    mancanti = sorted({chiave_lingue(t) for t in unique_terms} - set(diz_lingue))
+    mancanti = sorted(k for k in {chiave_lingue(t) for t in unique_terms}
+                      if not all(diz_lingue.get(k, {}).get(l) for l in LINGUE_EXTRA))
     if mancanti and traduci:
         print(f"Traduco {len(mancanti)} piatti in {', '.join(LINGUE_EXTRA)}...")
         for term in mancanti:
-            voce = {}
-            for lingua in LINGUE_EXTRA:
+            voce = dict(diz_lingue.get(term, {}))
+            for lingua in [l for l in LINGUE_EXTRA if not voce.get(l)]:
                 url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=it&tl="
                        + ('zh-CN' if lingua == 'zh' else lingua) + "&dt=t&q=" + urllib.parse.quote(term.capitalize()))
                 try:
@@ -764,7 +766,7 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
                 diz_lingue[term] = voce
         file_lingue.write_text(json.dumps(diz_lingue, ensure_ascii=False, indent=1, sort_keys=True), encoding='utf-8')
     elif mancanti:
-        print(f'{len(mancanti)} piatti senza traduzione in francese/spagnolo/tedesco/cinese (si vedono in inglese): '
+        print(f'{len(mancanti)} piatti senza traduzione in francese/spagnolo/tedesco/greco/arabo/cinese (si vedono in inglese): '
               'lanciare con --traduci per tradurli')
     diz_piatti = {}   # testo italiano come appare nella pagina -> {lingua: traduzione}
 
@@ -980,11 +982,22 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .utenti-tab td.lingua span.l-es { color: #c2410c; }
         .utenti-tab td.lingua span.l-de { color: #3a3a3c; }
         .utenti-tab td.lingua span.l-zh { color: #d70015; }
+        .utenti-tab td.lingua span.l-el { color: #0e7490; }
+        .utenti-tab td.lingua span.l-ar { color: #92400e; }
         .bandiera.lingua-btn { opacity: 1; display: flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 8px; border: 1px solid #c7c7cc; background: white; line-height: 1; }
         .bandiera.lingua-btn:hover { background: #e6f4ff; }
         .bandiera.lingua-btn span { font-size: 0.72rem; font-weight: 700; color: #3a3a3c; }
         .lingua-scelta { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 14px; margin-bottom: 8px; border: 1px solid #d1d1d6; border-radius: 12px; background: white; font-size: 1rem; cursor: pointer; text-align: left; }
         .lingua-scelta:hover { background: #f2f8ff; }
+        html[lang="ar"] .content, html[lang="ar"] .share-panel, html[lang="ar"] .contatore, html[lang="ar"] .coda-stato, html[lang="ar"] .avviso-pref { direction: rtl; }
+        html[lang="ar"] .content li { padding-left: 0; padding-right: 12px; }
+        html[lang="ar"] .content li::before { left: auto; right: 0; }
+        html[lang="ar"] .share-panel .share-close { right: auto; left: 8px; }
+        html[lang="ar"] .lingua-scelta, html[lang="ar"] .piatto-ris, html[lang="ar"] .pdf-scelta { text-align: right; }
+        .pdf-rtl .pdf-voce, .pdf-rtl .pdf-sett-riga, .pdf-rtl .pdf-sett-fissi > div, .pdf-rtl .pdf-data { direction: rtl; }
+        .pdf-rtl .pdf-voce, .pdf-rtl .pdf-sett-riga, .pdf-rtl .pdf-sett-fissi > div { text-align: right; }
+        .pdf-rtl .pdf-voce { padding-left: 0; padding-right: 15px; }
+        .pdf-rtl .pdf-voce::before { left: auto; right: 2px; }
         .lingua-scelta.attiva { border-color: #007aff; background: #e6f4ff; font-weight: 700; }
         .lingua-scelta svg { width: 33px; height: 22px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.15); flex-shrink: 0; }
         .nome-modifica { display: flex; gap: 4px; align-items: center; }
@@ -1036,9 +1049,9 @@ def genera_html(file_input=None, traduci=False, audio=True, prova_audio=False):
         .pdf-qr-titolo { position: absolute; left: 56px; right: 56px; top: 50px; text-align: center; }
         .pdf-qr-titolo b { display: block; font-size: 44px; font-weight: 800; letter-spacing: 0.04em; color: #007aff; }
         .pdf-qr-titolo span { display: block; margin-top: 4px; font-size: 15px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #52525b; }
-        .pdf-qr-righe { position: absolute; left: 56px; right: 56px; display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; }
+        .pdf-qr-righe { position: absolute; left: 56px; right: 56px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
         .pdf-qr-lingua { font-size: 13px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #6b6b70; margin-bottom: 4px; }
-        .pdf-qr-frase { font-size: 28px; font-weight: 600; line-height: 1.2; }
+        .pdf-qr-frase { font-size: 26px; font-weight: 600; line-height: 1.2; }
         .pdf-qr-box { position: absolute; left: 279px; top: 443px; width: 236px; height: 236px; box-sizing: border-box; padding: 22px; background: white; border: 3px solid #007aff; border-radius: 18px; }
         .pdf-qr-box svg { width: 189px; height: 189px; display: block; }
         .pdf-qr-freccia { position: absolute; left: 381px; width: 32px; height: 24px; color: #007aff; }
@@ -1268,15 +1281,17 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         // ---- Lingue: italiano, inglese, francese, spagnolo, tedesco, cinese ----
         const VOCI_ATTIVE = __VOCI_ATTIVE__;   // lettura vocale del menu (false = disattivata, nessun MP3)
-        const LINGUE = ['it', 'en', 'fr', 'es', 'de', 'zh'];
-        const LOCALI = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', de: 'de-DE', zh: 'zh-CN' };
-        const NOMI_LINGUE = { it: 'Italiano', en: 'English', fr: 'Français', es: 'Español', de: 'Deutsch', zh: '中文' };
+        const LINGUE = ['it', 'en', 'fr', 'es', 'de', 'el', 'ar', 'zh'];
+        const LOCALI = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR', es: 'es-ES', de: 'de-DE', el: 'el-GR', ar: 'ar-u-nu-latn', zh: 'zh-CN' };
+        const NOMI_LINGUE = { it: 'Italiano', en: 'English', fr: 'Français', es: 'Español', de: 'Deutsch', el: 'Ελληνικά', ar: 'العربية', zh: '中文' };
         const BANDIERE = {
             it: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#009246"/><rect x="1" width="1" height="2" fill="#ffffff"/><rect x="2" width="1" height="2" fill="#ce2b37"/></svg>',
             en: '<svg viewBox="0 0 60 30" aria-hidden="true"><path d="M0,0 v30 h60 v-30 z" fill="#012169"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#ffffff" stroke-width="6"/><path d="M0,0 L60,30 M60,0 L0,30" stroke="#C8102E" stroke-width="2"/><path d="M30,0 v30 M0,15 h60" stroke="#ffffff" stroke-width="10"/><path d="M30,0 v30 M0,15 h60" stroke="#C8102E" stroke-width="6"/></svg>',
             fr: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="1" height="2" fill="#002395"/><rect x="1" width="1" height="2" fill="#ffffff"/><rect x="2" width="1" height="2" fill="#ed2939"/></svg>',
             es: '<svg viewBox="0 0 3 2" aria-hidden="true"><rect width="3" height="2" fill="#c60b1e"/><rect y="0.5" width="3" height="1" fill="#ffc400"/></svg>',
             de: '<svg viewBox="0 0 5 3" aria-hidden="true"><rect width="5" height="1" fill="#000000"/><rect y="1" width="5" height="1" fill="#dd0000"/><rect y="2" width="5" height="1" fill="#ffce00"/></svg>',
+            el: '<svg viewBox="0 0 27 18" aria-hidden="true"><rect width="27" height="18" fill="#0d5eaf"/><g fill="#ffffff"><rect y="2" width="27" height="2"/><rect y="6" width="27" height="2"/><rect y="10" width="27" height="2"/><rect y="14" width="27" height="2"/></g><rect width="10" height="10" fill="#0d5eaf"/><rect x="4" width="2" height="10" fill="#ffffff"/><rect y="4" width="10" height="2" fill="#ffffff"/></svg>',
+            ar: '<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#007a3d"/><text x="15" y="15" text-anchor="middle" font-size="13" font-weight="700" fill="#ffffff" font-family="Arial, sans-serif">ع</text></svg>',
             zh: '<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#de2910"/><path d="M5,2.5 l0.95,2.9 h3.05 l-2.45,1.8 l0.95,2.9 l-2.5,-1.8 l-2.5,1.8 l0.95,-2.9 l-2.45,-1.8 h3.05 z" fill="#ffde00"/><g fill="#ffde00"><circle cx="10" cy="2" r="0.7"/><circle cx="12" cy="4" r="0.7"/><circle cx="12" cy="7" r="0.7"/><circle cx="10" cy="9" r="0.7"/></g></svg>'
         };
         function txl(l, ...v) { const i = LINGUE.indexOf(l); return (i >= 0 && v[i] != null) ? v[i] : v[1]; }
@@ -1301,7 +1316,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         function tipoPasto(meal, l) {
             const pr = meal.type.toLowerCase() === 'pranzo';
             return txl(l || currentLang, pr ? 'PRANZO' : 'CENA', pr ? 'LUNCH' : 'DINNER', pr ? 'DÉJEUNER' : 'DÎNER',
-                       pr ? 'ALMUERZO' : 'CENA', pr ? 'MITTAGESSEN' : 'ABENDESSEN', pr ? '午餐' : '晚餐');
+                       pr ? 'ALMUERZO' : 'CENA', pr ? 'MITTAGESSEN' : 'ABENDESSEN',pr ? 'ΜΕΣΗΜΕΡΙΑΝΟ' : 'ΔΕΙΠΝΟ', pr ? 'الغداء' : 'العشاء',  pr ? '午餐' : '晚餐');
         }
         function dataPasto(meal, l) {
             l = l || currentLang;
@@ -1312,7 +1327,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         }
         // Scelta della lingua: la bandiera apre la finestra con le sei lingue
         function apriLingue() {
-            const corpo = apriPannello(tx('Scegli la lingua', 'Choose the language', 'Choisissez la langue', 'Elige el idioma', 'Sprache wählen', '选择语言'));
+            const corpo = apriPannello(tx('Scegli la lingua', 'Choose the language', 'Choisissez la langue', 'Elige el idioma', 'Sprache wählen',"Επιλογή γλώσσας", "اختر اللغة",  '选择语言'));
             LINGUE.forEach(l => {
                 const b = document.createElement('button');
                 b.className = 'lingua-scelta' + (l === currentLang ? ' attiva' : '');
@@ -1439,10 +1454,10 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 if (frase) chunksToRead.push({ text: frase + ".", delay: 500 });
             }
             
-            extractCardBoldTexts('card-primi', tx("Primi", "First Courses", "Premiers plats", "Primeros platos", "Erste Gänge", "第一道菜"));
-            extractCardBoldTexts('card-secondi', tx("Secondi", "Main Courses", "Plats principaux", "Segundos platos", "Hauptgerichte", "主菜"));
-            extractCardBoldTexts('card-contorno', tx("Contorni", "Side Dishes", "Accompagnements", "Guarniciones", "Beilagen", "配菜"));
-            extractCardBoldTexts('card-frutta', tx("Frutta e Dessert", "Fruit and Dessert", "Fruits et desserts", "Fruta y postres", "Obst und Desserts", "水果和甜点"));
+            extractCardBoldTexts('card-primi', tx("Primi", "First Courses", "Premiers plats", "Primeros platos", "Erste Gänge","Πρώτα πιάτα", "الأطباق الأولى",  "第一道菜"));
+            extractCardBoldTexts('card-secondi', tx("Secondi", "Main Courses", "Plats principaux", "Segundos platos", "Hauptgerichte","Κυρίως πιάτα", "الأطباق الرئيسية",  "主菜"));
+            extractCardBoldTexts('card-contorno', tx("Contorni", "Side Dishes", "Accompagnements", "Guarniciones", "Beilagen","Συνοδευτικά", "أطباق جانبية",  "配菜"));
+            extractCardBoldTexts('card-frutta', tx("Frutta e Dessert", "Fruit and Dessert", "Fruits et desserts", "Fruta y postres", "Obst und Desserts","Φρούτα και επιδόρπια", "فواكه وحلويات",  "水果和甜点"));
             
             if (chunksToRead.length === 1) chunksToRead.push({ text: isIt ? "Nessun piatto in grassetto." : "No bold items.", delay: 500 });
 
@@ -1506,10 +1521,10 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
             document.getElementById('meal-type').innerHTML = `IMT - ${tipoPasto(meal)}` + (VOCI_ATTIVE ? ' <span class="altoparlante" aria-hidden="true">🔊</span>' : '');
             document.getElementById('meal-date').innerText = dataPasto(meal);
-            document.getElementById('title-primi').innerText = tx("Primi", "First Courses", "Premiers plats", "Primeros platos", "Erste Gänge", "第一道菜");
-            document.getElementById('title-secondi').innerText = tx("Secondi", "Main Courses", "Plats principaux", "Segundos platos", "Hauptgerichte", "主菜");
-            document.getElementById('title-contorno').innerText = tx("Contorni", "Side Dishes", "Accompagnements", "Guarniciones", "Beilagen", "配菜");
-            document.getElementById('title-frutta').innerText = tx("Frutta / Dessert", "Fruit & Dessert", "Fruits / Desserts", "Fruta / Postres", "Obst / Desserts", "水果 / 甜点");
+            document.getElementById('title-primi').innerText = tx("Primi", "First Courses", "Premiers plats", "Primeros platos", "Erste Gänge","Πρώτα πιάτα", "الأطباق الأولى",  "第一道菜");
+            document.getElementById('title-secondi').innerText = tx("Secondi", "Main Courses", "Plats principaux", "Segundos platos", "Hauptgerichte","Κυρίως πιάτα", "الأطباق الرئيسية",  "主菜");
+            document.getElementById('title-contorno').innerText = tx("Contorni", "Side Dishes", "Accompagnements", "Guarniciones", "Beilagen","Συνοδευτικά", "أطباق جانبية",  "配菜");
+            document.getElementById('title-frutta').innerText = tx("Frutta / Dessert", "Fruit & Dessert", "Fruits / Desserts", "Fruta / Postres", "Obst / Desserts","Φρούτα & Επιδόρπια", "فواكه وحلويات",  "水果 / 甜点");
             
             const header = document.getElementById('main-header');
             if (meal.type.toLowerCase() === 'pranzo') header.className = 'header header-pranzo';
@@ -1639,7 +1654,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 `<b>${f(n)}</b> ${n === 1 ? 'user' : 'users'} online now out of <b>${f(t)}</b>`,
                 `<b>${f(n)}</b> ${n === 1 ? 'utilisateur connecté' : 'utilisateurs connectés'} sur <b>${f(t)}</b>`,
                 `<b>${f(n)}</b> ${n === 1 ? 'usuario conectado' : 'usuarios conectados'} de <b>${f(t)}</b>`,
-                `<b>${f(n)}</b> ${n === 1 ? 'Nutzer' : 'Nutzer'} jetzt online von <b>${f(t)}</b>`,
+                `<b>${f(n)}</b> ${n === 1 ? 'Nutzer' : 'Nutzer'} jetzt online von <b>${f(t)}</b>`,`<b>${f(n)}</b> ${n === 1 ? 'χρήστης συνδεδεμένος' : 'χρήστες συνδεδεμένοι'} τώρα από <b>${f(t)}</b>`, `<b>${f(n)}</b> متصل الآن من أصل <b>${f(t)}</b>`, 
                 `当前在线 <b>${f(n)}</b> 人，共 <b>${f(t)}</b> 人`);
             el.classList.remove('hidden');
         }
@@ -1711,19 +1726,21 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             fr: ["🟢 Pas de file d'attente", "🟠 Un peu d'attente", '🔴 Longue file'],
             es: ['🟢 Sin cola', '🟠 Algo de cola', '🔴 Mucha cola'],
             de: ['🟢 Keine Schlange', '🟠 Etwas Schlange', '🔴 Lange Schlange'],
+            el: ['🟢 Χωρίς ουρά', '🟠 Λίγη ουρά', '🔴 Μεγάλη ουρά'],
+            ar: ['🟢 لا يوجد طابور', '🟠 طابور قصير', '🔴 طابور طويل'],
             zh: ['🟢 无需排队', '🟠 有点排队', '🔴 排长队']
         };
         function codaEta(ms) {
             const m = Math.max(0, Math.round(ms / 60000)), it = currentLang === 'it';
-            if (m < 1) return tx('adesso', 'just now', "à l'instant", "ahora", "gerade eben", "刚刚");
-            return tx(`${m} min fa`, `${m} min ago`, `il y a ${m} min`, `hace ${m} min`, `vor ${m} Min.`, `${m}分钟前`);
+            if (m < 1) return tx('adesso', 'just now', "à l'instant", "ahora", "gerade eben","μόλις τώρα", "الآن",  "刚刚");
+            return tx(`${m} min fa`, `${m} min ago`, `il y a ${m} min`, `hace ${m} min`, `vor ${m} Min.`,`πριν από ${m} λεπτά`, `قبل ${m} دقيقة`,  `${m}分钟前`);
         }
         function codaTesto() {
             const it = currentLang === 'it';
-            if (!codaStato) return tx("🚶 C'è coda in mensa? Segnalalo tu", '🚶 Is there a queue? Let others know', "🚶 Y a-t-il la queue ? Signalez-le", '🚶 ¿Hay cola? Avisa a los demás', '🚶 Gibt es eine Schlange? Melde es', '🚶 有人排队吗？告诉大家');
+            if (!codaStato) return tx("🚶 C'è coda in mensa? Segnalalo tu", '🚶 Is there a queue? Let others know', "🚶 Y a-t-il la queue ? Signalez-le", '🚶 ¿Hay cola? Avisa a los demás', '🚶 Gibt es eine Schlange? Melde es',"🚶 Έχει ουρά; Ενημέρωσε τους άλλους", "🚶 هل يوجد طابور؟ أخبر الآخرين",  '🚶 有人排队吗？告诉大家');
             const s = codaStato;
             let t = CODA_TESTI[currentLang][s.livello] + ' · ' + codaEta(s.eta);
-            if (s.quante > 1) t += tx(` (${s.quante} segnalazioni)`, ` (${s.quante} reports)`, ` (${s.quante} signalements)`, ` (${s.quante} avisos)`, ` (${s.quante} Meldungen)`, `（${s.quante}条报告）`);
+            if (s.quante > 1) t += tx(` (${s.quante} segnalazioni)`, ` (${s.quante} reports)`, ` (${s.quante} signalements)`, ` (${s.quante} avisos)`, ` (${s.quante} Meldungen)`,` (${s.quante} αναφορές)`, ` (${s.quante} بلاغات)`,  `（${s.quante}条报告）`);
             return t;
         }
         function codaMostra() {
@@ -1738,7 +1755,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             if (ann) {
                 const it = currentLang === 'it';
                 ann.classList.toggle('hidden', !codaMia);
-                if (codaMia) ann.textContent = tx('↩️ Annulla la mia segnalazione', '↩️ Cancel my report', "↩️ Annuler mon signalement", "↩️ Anular mi aviso", "↩️ Meine Meldung zurücknehmen", "↩️ 撤销我的报告");
+                if (codaMia) ann.textContent = tx('↩️ Annulla la mia segnalazione', '↩️ Cancel my report', "↩️ Annuler mon signalement", "↩️ Anular mi aviso", "↩️ Meine Meldung zurücknehmen","↩️ Ακύρωση της αναφοράς μου", "↩️ إلغاء بلاغي",  "↩️ 撤销我的报告");
             }
         }
         async function codaAggiorna(adesso) {
@@ -1766,7 +1783,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         }
         function apriCoda() {
             const it = currentLang === 'it';
-            const corpo = apriPannello(tx("C'è coda in mensa?", 'Is there a queue at the canteen?', "Y a-t-il la queue à la cantine ?", '¿Hay cola en el comedor?', 'Gibt es eine Schlange in der Mensa?', '食堂有人排队吗？'));
+            const corpo = apriPannello(tx("C'è coda in mensa?", 'Is there a queue at the canteen?', "Y a-t-il la queue à la cantine ?", '¿Hay cola en el comedor?', 'Gibt es eine Schlange in der Mensa?',"Έχει ουρά στο εστιατόριο;", "هل يوجد طابور في المطعم؟",  '食堂有人排队吗？'));
             const att = document.createElement('div'); att.className = 'coda-attuale'; att.id = 'coda-attuale';
             att.textContent = codaTesto();
             corpo.appendChild(att);
@@ -1775,7 +1792,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 'Are you at the canteen now? Tap how the queue is: everyone will see it right away. Your report lasts 20 minutes.',
                 "Vous êtes à la cantine ? Indiquez l'attente : tout le monde le verra tout de suite. Le signalement vaut 20 minutes.",
                 '¿Estás en el comedor? Indica cómo está la cola: todos lo verán enseguida. El aviso vale 20 minutos.',
-                'Bist du gerade in der Mensa? Tippe, wie lang die Schlange ist: Alle sehen es sofort. Die Meldung gilt 20 Minuten.',
+                'Bist du gerade in der Mensa? Tippe, wie lang die Schlange ist: Alle sehen es sofort. Die Meldung gilt 20 Minuten.',"Είσαι τώρα στο εστιατόριο; Πάτησε πώς είναι η ουρά: θα το δουν όλοι αμέσως. Η αναφορά ισχύει 20 λεπτά.", "هل أنت في المطعم الآن؟ اختر حالة الطابور: سيراها الجميع فوراً. يبقى البلاغ صالحاً 20 دقيقة.", 
                 '你现在在食堂吗？点选排队情况，大家会立刻看到。报告有效20分钟。');
             corpo.appendChild(nota);
             const msg = document.createElement('div'); msg.className = 'share-msg'; msg.setAttribute('aria-live', 'polite');
@@ -1788,12 +1805,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                         if (!contatoreId) throw new Error('nessun codice');
                         await contatoreFb('coda/' + contatoreId, 'PUT', { l, t: { '.sv': 'timestamp' } });
                         msg.style.color = '';
-                        msg.textContent = tx('Grazie! Segnalazione inviata.', 'Thanks! Report sent.', "Merci ! Signalement envoyé.", "¡Gracias! Aviso enviado.", "Danke! Meldung gesendet.", "谢谢！报告已发送。");
+                        msg.textContent = tx('Grazie! Segnalazione inviata.', 'Thanks! Report sent.', "Merci ! Signalement envoyé.", "¡Gracias! Aviso enviado.", "Danke! Meldung gesendet.","Ευχαριστούμε! Η αναφορά στάλθηκε.", "شكراً! تم إرسال البلاغ.",  "谢谢！报告已发送。");
                         await codaAggiorna();
                         setTimeout(chiudiPannello, 1200);
                     } catch (e) {
                         msg.style.color = '#d70015';
-                        msg.textContent = tx('Segnalazione non riuscita: controlla la connessione e riprova.', 'Report failed: check your connection and try again.', "Échec du signalement : vérifiez la connexion et réessayez.", "No se pudo enviar: revisa la conexión e inténtalo de nuevo.", "Meldung fehlgeschlagen: Verbindung prüfen und erneut versuchen.", "报告失败：请检查网络后重试。");
+                        msg.textContent = tx('Segnalazione non riuscita: controlla la connessione e riprova.', 'Report failed: check your connection and try again.', "Échec du signalement : vérifiez la connexion et réessayez.", "No se pudo enviar: revisa la conexión e inténtalo de nuevo.", "Meldung fehlgeschlagen: Verbindung prüfen und erneut versuchen.","Η αναφορά απέτυχε: έλεγξε τη σύνδεση και δοκίμασε ξανά.", "تعذر الإرسال: تحقق من الاتصال وحاول مرة أخرى.",  "报告失败：请检查网络后重试。");
                     }
                     corpo.querySelectorAll('.coda-scelta').forEach(x => x.disabled = false);
                 };
@@ -1808,12 +1825,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                     await contatoreFb('coda/' + contatoreId, 'DELETE');
                     codaMia = null;
                     msg.style.color = '';
-                    msg.textContent = tx('Segnalazione annullata.', 'Report cancelled.', "Signalement annulé.", "Aviso anulado.", "Meldung zurückgenommen.", "报告已撤销。");
+                    msg.textContent = tx('Segnalazione annullata.', 'Report cancelled.', "Signalement annulé.", "Aviso anulado.", "Meldung zurückgenommen.","Η αναφορά ακυρώθηκε.", "تم إلغاء البلاغ.",  "报告已撤销。");
                     await codaAggiorna();
                     setTimeout(chiudiPannello, 1200);
                 } catch (e) {
                     msg.style.color = '#d70015';
-                    msg.textContent = tx('Annullamento non riuscito: controlla la connessione e riprova.', 'Cancelling failed: check your connection and try again.', "Échec de l'annulation : vérifiez la connexion et réessayez.", "No se pudo anular: revisa la conexión e inténtalo de nuevo.", "Zurücknehmen fehlgeschlagen: Verbindung prüfen und erneut versuchen.", "撤销失败：请检查网络后重试。");
+                    msg.textContent = tx('Annullamento non riuscito: controlla la connessione e riprova.', 'Cancelling failed: check your connection and try again.', "Échec de l'annulation : vérifiez la connexion et réessayez.", "No se pudo anular: revisa la conexión e inténtalo de nuevo.", "Zurücknehmen fehlgeschlagen: Verbindung prüfen und erneut versuchen.","Η ακύρωση απέτυχε: έλεγξε τη σύνδεση και δοκίμασε ξανά.", "تعذر الإلغاء: تحقق من الاتصال وحاول مرة أخرى.",  "撤销失败：请检查网络后重试。");
                 }
                 ann.disabled = false;
             };
@@ -1847,6 +1864,18 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 android: '<b>Android</b>: in <b>Chrome</b> Menü <b>⋮</b> oben rechts → <b>Zum Startbildschirm hinzufügen</b> (oder <b>App installieren</b>) und bestätigen.',
                 mac: '<b>Mac</b>: in <b>Safari</b> Menü <b>Ablage</b> → <b>Zum Dock hinzufügen</b>. In <b>Chrome</b> Menü <b>⋮</b> → <b>Streamen, speichern und teilen</b> → <b>Seite als App installieren</b>.',
                 pc: '<b>Windows-PC</b>: in <b>Edge</b> Menü <b>…</b> → <b>Apps</b> → <b>Diese Website als App installieren</b>. In <b>Chrome</b> Menü <b>⋮</b> → <b>Streamen, speichern und teilen</b> → <b>Seite als App installieren</b>.'
+            },
+            el: {
+                ios: '<b>iPhone / iPad</b>: άνοιξε τη σελίδα στο <b>Safari</b>, πάτησε <b>Κοινοποίηση</b> (το τετράγωνο με το βέλος προς τα πάνω), μετά <b>Προσθήκη στην οθόνη Αφετηρίας</b> και <b>Προσθήκη</b>.',
+                android: '<b>Android</b>: στο <b>Chrome</b> μενού <b>⋮</b> πάνω δεξιά → <b>Προσθήκη στην αρχική οθόνη</b> (ή <b>Εγκατάσταση εφαρμογής</b>) και επιβεβαίωσε.',
+                mac: '<b>Mac</b>: στο <b>Safari</b> μενού <b>Αρχείο</b> → <b>Προσθήκη στο Dock</b>. Στο <b>Chrome</b> μενού <b>⋮</b> → <b>Μετάδοση, αποθήκευση και κοινοποίηση</b> → <b>Εγκατάσταση σελίδας ως εφαρμογής</b>.',
+                pc: '<b>Υπολογιστής Windows</b>: στο <b>Edge</b> μενού <b>…</b> → <b>Εφαρμογές</b> → <b>Εγκατάσταση αυτής της τοποθεσίας ως εφαρμογής</b>. Στο <b>Chrome</b> μενού <b>⋮</b> → <b>Μετάδοση, αποθήκευση και κοινοποίηση</b> → <b>Εγκατάσταση σελίδας ως εφαρμογής</b>.'
+            },
+            ar: {
+                ios: '<b>iPhone / iPad</b>: افتح الصفحة في <b>Safari</b>، واضغط <b>مشاركة</b> (المربع مع السهم للأعلى)، ثم <b>إضافة إلى الشاشة الرئيسية</b> و<b>إضافة</b>.',
+                android: '<b>Android</b>: في <b>Chrome</b> افتح القائمة <b>⋮</b> أعلى اليمين ← <b>إضافة إلى الشاشة الرئيسية</b> (أو <b>تثبيت التطبيق</b>) ثم أكّد.',
+                mac: '<b>Mac</b>: في <b>Safari</b> القائمة <b>ملف</b> ← <b>إضافة إلى Dock</b>. في <b>Chrome</b> القائمة <b>⋮</b> ← <b>البث والحفظ والمشاركة</b> ← <b>تثبيت الصفحة كتطبيق</b>.',
+                pc: '<b>كمبيوتر Windows</b>: في <b>Edge</b> القائمة <b>…</b> ← <b>التطبيقات</b> ← <b>تثبيت هذا الموقع كتطبيق</b>. في <b>Chrome</b> القائمة <b>⋮</b> ← <b>البث والحفظ والمشاركة</b> ← <b>تثبيت الصفحة كتطبيق</b>.'
             },
             zh: {
                 ios: '<b>iPhone / iPad</b>：用 <b>Safari</b> 打开页面，点 <b>分享</b>（带向上箭头的方框），选 <b>添加到主屏幕</b>，再点 <b>添加</b>。',
@@ -1890,6 +1919,14 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                       home: 'Zum Home-Bildschirm hinzufügen', copiato: 'Link kopiert', nonCopiato: 'Kopieren fehlgeschlagen: ',
                       tutti: 'Anleitung für alle Geräte', giaApp: 'Das Menü ist bereits als App geöffnet.',
                       installata: 'Menü installiert', testo: 'Speiseplan der IMT-Mensa - Mittag- und Abendessen' },
+                el: { titolo: 'Κοινοποίηση ή προσθήκη στην αρχική οθόνη', condividi: 'Κοινοποίηση συνδέσμου', copia: 'Αντιγραφή συνδέσμου',
+                      home: 'Προσθήκη στην αρχική οθόνη', copiato: 'Ο σύνδεσμος αντιγράφηκε', nonCopiato: 'Η αντιγραφή απέτυχε: ',
+                      tutti: 'Οδηγίες για όλες τις συσκευές', giaApp: 'Το μενού είναι ήδη ανοιχτό ως εφαρμογή.',
+                      installata: 'Το μενού εγκαταστάθηκε', testo: 'Μενού εστιατορίου IMT - Μεσημεριανό και δείπνο' },
+                ar: { titolo: 'مشاركة أو إضافة إلى الشاشة الرئيسية', condividi: 'مشاركة الرابط', copia: 'نسخ الرابط',
+                      home: 'إضافة إلى الشاشة الرئيسية', copiato: 'تم نسخ الرابط', nonCopiato: 'تعذر النسخ: ',
+                      tutti: 'تعليمات لجميع الأجهزة', giaApp: 'القائمة مفتوحة بالفعل كتطبيق.',
+                      installata: 'تم تثبيت القائمة', testo: 'قائمة مطعم IMT - الغداء والعشاء' },
                 zh: { titolo: '分享或添加到主屏幕', condividi: '分享链接', copia: '复制链接',
                       home: '添加到主屏幕', copiato: '链接已复制', nonCopiato: '复制失败：',
                       tutti: '所有设备的说明', giaApp: '菜单已作为应用打开。',
@@ -1961,14 +1998,14 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         function aggiornaBandiere() {
             const b = document.getElementById('bandiera-lingua');
             b.innerHTML = BANDIERE[currentLang] + '<span>' + currentLang.toUpperCase() + '</span>';
-            b.title = NOMI_LINGUE[currentLang] + ' · ' + tx('cambia lingua', 'change language', 'changer de langue', 'cambiar idioma', 'Sprache ändern', '切换语言');
+            b.title = NOMI_LINGUE[currentLang] + ' · ' + tx('cambia lingua', 'change language', 'changer de langue', 'cambiar idioma', 'Sprache ändern',"αλλαγή γλώσσας", "تغيير اللغة",  '切换语言');
             document.documentElement.lang = currentLang;
         }
 
         // ---- Tabella dei dispositivi registrati ----
         function apriUtenti() {
             if (!contatoreId) return;
-            document.getElementById('utenti-title').textContent = tx('Dispositivi registrati', 'Registered devices', 'Appareils enregistrés', 'Dispositivos registrados', 'Registrierte Geräte', '已登记的设备');
+            document.getElementById('utenti-title').textContent = tx('Dispositivi registrati', 'Registered devices', 'Appareils enregistrés', 'Dispositivos registrados', 'Registrierte Geräte',"Καταχωρημένες συσκευές", "الأجهزة المسجلة",  '已登记的设备');
             document.getElementById('utenti-overlay').classList.remove('hidden');
             aggiornaUtenti();
         }
@@ -1999,8 +2036,8 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                     .filter(([codice, t]) => typeof t === 'number')
                     .map(([codice, t]) => ({ codice, t, on: collegato(codice) || codice === contatoreId }))
                     .sort((a, b) => (b.on - a.on) || (b.t - a.t));
-                document.getElementById('utenti-title').textContent = (tx('Dispositivi registrati: ', 'Registered devices: ', "Appareils enregistrés : ", "Dispositivos registrados: ", "Registrierte Geräte: ", "已登记的设备：")) + righe.length.toLocaleString(loc());
-                const GS = [...Array(7)].map((_, k) => new Date(2026, 10, 29 + k).toLocaleDateString(loc(), { weekday: 'short' }).replace('.', '').slice(0, currentLang === 'zh' ? 2 : 2));
+                document.getElementById('utenti-title').textContent = (tx('Dispositivi registrati: ', 'Registered devices: ', "Appareils enregistrés : ", "Dispositivos registrados: ", "Registrierte Geräte: ","Καταχωρημένες συσκευές: ", "الأجهزة المسجلة: ",  "已登记的设备：")) + righe.length.toLocaleString(loc());
+                const GS = [...Array(7)].map((_, k) => new Date(2026, 10, 29 + k).toLocaleDateString(loc(), { weekday: 'short' }).replace('.', '').slice(0, (currentLang === 'zh' || currentLang === 'ar') ? 9 : 2));
                 const due = x => String(x).padStart(2, '0');
                 const quando = t => {   // GS GG/MM/AAAA HH:MM
                     const d = new Date(t);
@@ -2019,17 +2056,17 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                     const nome = (nomi || {})[r.codice];
                     const classe = r.on ? 'online' : 'offline';
                     if (r.codice === contatoreId) {
-                        const testo = nome ? escHtml(nome) : '<i>' + (tx('tocca per dare un nome', 'tap to set a name', "touchez pour donner un nom", "toca para poner un nombre", "tippen, um einen Namen zu geben", "点击设置名称")) + '</i>';
-                        return '<tr class="' + classe + ' mio" onclick="modificaNome()" title="' + (tx('Questo dispositivo: tocca per cambiare il nome', 'This device: tap to change the name', "Cet appareil : touchez pour changer le nom", "Este dispositivo: toca para cambiar el nombre", "Dieses Gerät: tippen, um den Namen zu ändern", "本设备：点击更改名称")) + '">'
+                        const testo = nome ? escHtml(nome) : '<i>' + (tx('tocca per dare un nome', 'tap to set a name', "touchez pour donner un nom", "toca para poner un nombre", "tippen, um einen Namen zu geben","πάτησε για να δώσεις όνομα", "اضغط لتعيين اسم",  "点击设置名称")) + '</i>';
+                        return '<tr class="' + classe + ' mio" onclick="modificaNome()" title="' + (tx('Questo dispositivo: tocca per cambiare il nome', 'This device: tap to change the name', "Cet appareil : touchez pour changer le nom", "Este dispositivo: toca para cambiar el nombre", "Dieses Gerät: tippen, um den Namen zu ändern","Αυτή η συσκευή: πάτησε για αλλαγή ονόματος", "هذا الجهاز: اضغط لتغيير الاسم",  "本设备：点击更改名称")) + '">'
                             + '<td>' + quando(r.t) + '</td><td class="nome" id="nome-mio" data-nome="' + escHtml(nome || '') + '">' + testo + ' ✎</td>' + cellaLingua(r) + '</tr>';
                     }
                     return '<tr class="' + classe + '"><td>' + quando(r.t) + '</td><td class="nome">' + (nome ? escHtml(nome) : '') + '</td>' + cellaLingua(r) + '</tr>';
                 }).join('');
-                tabella.innerHTML = '<thead><tr><th>' + (tx('Data e ora', 'Date and time', "Date et heure", "Fecha y hora", "Datum und Uhrzeit", "日期和时间")) + '</th><th>' + (tx('Nome', 'Name', "Nom", "Nombre", "Name", "名称")) + '</th><th class="lingua"></th></tr></thead><tbody>' + corpo + '</tbody>';
-                legenda.innerHTML = '<span class="online">● ' + tx('collegati adesso', 'online now', 'connectés', 'conectados', 'jetzt online', '当前在线') + ': ' + n
-                    + '</span> &nbsp; <span class="offline">● ' + tx('non collegati', 'offline', 'déconnectés', 'desconectados', 'offline', '离线') + ': ' + (righe.length - n) + '</span>';
+                tabella.innerHTML = '<thead><tr><th>' + (tx('Data e ora', 'Date and time', "Date et heure", "Fecha y hora", "Datum und Uhrzeit","Ημερομηνία και ώρα", "التاريخ والوقت",  "日期和时间")) + '</th><th>' + (tx('Nome', 'Name', "Nom", "Nombre", "Name","Όνομα", "الاسم",  "名称")) + '</th><th class="lingua"></th></tr></thead><tbody>' + corpo + '</tbody>';
+                legenda.innerHTML = '<span class="online">● ' + tx('collegati adesso', 'online now', 'connectés', 'conectados', 'jetzt online',"συνδεδεμένοι τώρα", "متصل الآن",  '当前在线') + ': ' + n
+                    + '</span> &nbsp; <span class="offline">● ' + tx('non collegati', 'offline', 'déconnectés', 'desconectados', 'offline',"εκτός σύνδεσης", "غير متصل",  '离线') + ': ' + (righe.length - n) + '</span>';
             } catch (e) {
-                legenda.textContent = tx('Elenco non disponibile in questo momento.', 'List not available right now.', "Liste indisponible pour le moment.", "Lista no disponible en este momento.", "Liste derzeit nicht verfügbar.", "列表暂时无法显示。");
+                legenda.textContent = tx('Elenco non disponibile in questo momento.', 'List not available right now.', "Liste indisponible pour le moment.", "Lista no disponible en este momento.", "Liste derzeit nicht verfügbar.","Η λίστα δεν είναι διαθέσιμη αυτή τη στιγμή.", "القائمة غير متاحة حالياً.",  "列表暂时无法显示。");
             }
         }
 
@@ -2039,7 +2076,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             if (!cella) return;
             utentiInModifica = true;
             const it = currentLang === 'it';
-            cella.innerHTML = '<div class="nome-modifica"><input id="nome-input" class="nome-input" maxlength="30" placeholder="' + (tx('Il tuo nome', 'Your name', "Votre nom", "Tu nombre", "Dein Name", "你的名字")) + '">'
+            cella.innerHTML = '<div class="nome-modifica"><input id="nome-input" class="nome-input" maxlength="30" placeholder="' + (tx('Il tuo nome', 'Your name', "Votre nom", "Tu nombre", "Dein Name","Το όνομά σου", "اسمك",  "你的名字")) + '">'
                 + '<button class="nome-ok" onclick="event.stopPropagation(); salvaNome()">OK</button></div>';
             const campo = document.getElementById('nome-input');
             campo.value = cella.dataset.nome || '';
@@ -2060,7 +2097,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 if (nome) await contatoreFb('nomi/' + contatoreId, 'PUT', nome);
                 else await contatoreFb('nomi/' + contatoreId, 'DELETE');
             } catch (e) {
-                document.getElementById('utenti-legenda').textContent = tx('Salvataggio del nome non riuscito.', 'Could not save the name.', "Impossible d'enregistrer le nom.", 'No se pudo guardar el nombre.', 'Name konnte nicht gespeichert werden.', '名称保存失败。');
+                document.getElementById('utenti-legenda').textContent = tx('Salvataggio del nome non riuscito.', 'Could not save the name.', "Impossible d'enregistrer le nom.", 'No se pudo guardar el nombre.', 'Name konnte nicht gespeichert werden.',"Δεν ήταν δυνατή η αποθήκευση του ονόματος.", "تعذر حفظ الاسم.",  '名称保存失败。');
             }
             utentiInModifica = false;
             aggiornaUtenti();
@@ -2107,20 +2144,20 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         // Tocco su PDF: si sceglie tra QRCode, Giorno e Settimana
         function menuPdf() {
             const it = currentLang === 'it';
-            const corpo = apriPannello(tx('Quale PDF vuoi?', 'Which PDF do you want?', "Quel PDF voulez-vous ?", "¿Qué PDF quieres?", "Welches PDF möchtest du?", "需要哪个PDF？"));
+            const corpo = apriPannello(tx('Quale PDF vuoi?', 'Which PDF do you want?', "Quel PDF voulez-vous ?", "¿Qué PDF quieres?", "Welches PDF möchtest du?","Ποιο PDF θέλεις;", "أي ملف PDF تريد؟",  "需要哪个PDF？"));
             const lun = isoDi(lunediDi(menuData[currentIndex].date));
             const scelte = [
                 ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg>',
-                 tx('QRCode', 'QR code', "QR code", "Código QR", "QR-Code", "二维码"),
-                 tx('Avviso da affiggere, con il QR code della pagina in sei lingue', 'Notice to put up, with the page QR code in six languages', "Affiche à poser, avec le QR code de la page en six langues", "Aviso para colgar, con el código QR de la página en seis idiomas", "Aushang mit dem QR-Code der Seite in sechs Sprachen", "可张贴的通知，含页面二维码，六种语言"),
+                 tx('QRCode', 'QR code', "QR code", "Código QR", "QR-Code","Κωδικός QR", "رمز QR",  "二维码"),
+                 tx('Avviso da affiggere, con il QR code della pagina in otto lingue', 'Notice to put up, with the page QR code in eight languages', "Affiche à poser, avec le QR code de la page en huit langues", "Aviso para colgar, con el código QR de la página en ocho idiomas", "Aushang mit dem QR-Code der Seite in acht Sprachen","Ανακοίνωση για ανάρτηση, με τον κωδικό QR σε οκτώ γλώσσες", "إعلان للتعليق، مع رمز QR للصفحة بثماني لغات",  "可张贴的通知，含页面二维码，八种语言"),
                  () => pdfFileOFoglio(PDF_EXTRA.qr, 'Menu-IMT-QRCode.pdf', apriFoglioQr)],
                 ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
-                 tx('Giorno', 'Day', "Jour", "Día", "Tag", "当天"),
-                 tx('Pranzo e cena del giorno: ', 'Lunch and dinner of the day: ', 'Déjeuner et dîner du jour : ', 'Almuerzo y cena del día: ', 'Mittag- und Abendessen des Tages: ', '当天午餐和晚餐：') + dataPasto(menuData[currentIndex]),
+                 tx('Giorno', 'Day', "Jour", "Día", "Tag","Ημέρα", "اليوم",  "当天"),
+                 tx('Pranzo e cena del giorno: ', 'Lunch and dinner of the day: ', 'Déjeuner et dîner du jour : ', 'Almuerzo y cena del día: ', 'Mittag- und Abendessen des Tages: ',"Μεσημεριανό και δείπνο της ημέρας: ", "غداء وعشاء اليوم: ",  '当天午餐和晚餐：') + dataPasto(menuData[currentIndex]),
                  () => { const d = menuData[currentIndex].date; pdfFileOFoglio((PDF_EXTRA.giorni || {})[d + '|' + currentLang], `Menu-IMT-${d}-${currentLang}.pdf`, () => apriFoglioGiorno(d, currentLang)); }],
                 ['<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>',
-                 tx('Settimana', 'Week', "Semaine", "Semana", "Woche", "本周"),
-                 tx('Tutto il menu della settimana, in italiano: ', 'The whole week, in English: ', 'Toute la semaine, en français : ', 'Toda la semana, en español: ', 'Die ganze Woche, auf Deutsch: ', '整周菜单（中文）：') + intervalloSettimana(lun, currentLang),
+                 tx('Settimana', 'Week', "Semaine", "Semana", "Woche","Εβδομάδα", "الأسبوع",  "本周"),
+                 tx('Tutto il menu della settimana, in italiano: ', 'The whole week, in English: ', 'Toute la semaine, en français : ', 'Toda la semana, en español: ', 'Die ganze Woche, auf Deutsch: ',"Όλη η εβδομάδα, στα ελληνικά: ", "الأسبوع كاملاً، بالعربية: ",  '整周菜单（中文）：') + intervalloSettimana(lun, currentLang),
                  () => pdfFileOFoglio((PDF_EXTRA.settimane || {})[lun + '|' + currentLang], `Menu-IMT-settimana-${lun}-${currentLang}.pdf`, () => apriFoglioSettimana(lun, currentLang))]
             ];
             scelte.forEach(([icona, titolo, desc, azione]) => {
@@ -2141,9 +2178,9 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             foglio.style.removeProperty('--pdf-fs');
             foglio.innerHTML = html;
             document.getElementById('pdf-stampa').textContent = appIos()
-                ? (tx('Condividi / Stampa', 'Share / Print', "Partager / Imprimer", "Compartir / Imprimir", "Teilen / Drucken", "分享 / 打印"))
-                : (tx('Stampa / Salva PDF', 'Print / Save PDF', "Imprimer / Enregistrer PDF", "Imprimir / Guardar PDF", "Drucken / PDF speichern", "打印 / 保存PDF"));
-            document.getElementById('pdf-esci').textContent = tx('Esci', 'Exit', "Quitter", "Salir", "Schließen", "退出");
+                ? (tx('Condividi / Stampa', 'Share / Print', "Partager / Imprimer", "Compartir / Imprimir", "Teilen / Drucken","Κοινοποίηση / Εκτύπωση", "مشاركة / طباعة",  "分享 / 打印"))
+                : (tx('Stampa / Salva PDF', 'Print / Save PDF', "Imprimer / Enregistrer PDF", "Imprimir / Guardar PDF", "Drucken / PDF speichern","Εκτύπωση / Αποθήκευση PDF", "طباعة / حفظ PDF",  "打印 / 保存PDF"));
+            document.getElementById('pdf-esci').textContent = tx('Esci', 'Exit', "Quitter", "Salir", "Schließen","Έξοδος", "خروج",  "退出");
             document.getElementById('pdf-overlay').classList.remove('hidden');
             document.body.classList.add('stampa-pdf');
             document.body.style.overflow = 'hidden';
@@ -2158,16 +2195,18 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             mostraFoglioPdf(
                 '<div class="pdf-qr-banda" style="top: 0"></div><div class="pdf-qr-banda" style="bottom: 0"></div>' +
                 '<div class="pdf-qr-titolo"><b>IMT · MENU</b><span>Mensa · Canteen</span></div>' +
-                '<div class="pdf-qr-righe" style="top: 178px">' +
+                '<div class="pdf-qr-righe" style="top: 146px">' +
                     riga('Italiano', 'Menu della mensa: inquadra il QR code') +
                     riga('English', 'Canteen menu: scan the QR code') +
-                    riga('Français', 'Menu de la cantine : scannez le QR code') + '</div>' +
+                    riga('Français', 'Menu de la cantine : scannez le QR code') +
+                    riga('Español', 'Menú del comedor: escanea el código QR') + '</div>' +
                 `<div class="pdf-qr-freccia" style="top: 404px">${freccia('M4 6l12 12L28 6')}</div>` +
                 `<div class="pdf-qr-box">${qr}</div>` +
                 `<div class="pdf-qr-freccia" style="top: 695px">${freccia('M4 18L16 6l12 12')}</div>` +
-                '<div class="pdf-qr-righe" style="top: 745px">' +
-                    riga('Español', 'Menú del comedor: escanea el código QR') +
+                '<div class="pdf-qr-righe" style="top: 735px">' +
                     riga('Deutsch', 'Speiseplan der Mensa: QR-Code scannen') +
+                    riga('Ελληνικά', 'Μενού εστιατορίου: σκάναρε τον κωδικό QR') +
+                    riga('العربية', '<span dir="rtl">قائمة المطعم: امسح رمز QR</span>') +
                     riga('中文', '食堂菜单：请扫描二维码', true) + '</div>' +
                 `<div class="pdf-qr-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`,
                 'pdf-qrfoglio');
@@ -2184,8 +2223,8 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             lingua = lingua || currentLang;
             const lc = loc(lingua), T = (...v) => txl(lingua, ...v);
             const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-            const etichette = { Primi: T('Primi', 'First', 'Entrées', 'Primeros', 'Erste', '第一道'), Secondi: T('Secondi', 'Main', 'Plats', 'Segundos', 'Haupt', '主菜'),
-                                Contorno: T('Contorni', 'Sides', 'Accomp.', 'Guarn.', 'Beilagen', '配菜'), Frutta: T('Dessert', 'Dessert', 'Dessert', 'Postre', 'Dessert', '甜点') };
+            const etichette = { Primi: T('Primi', 'First', 'Entrées', 'Primeros', 'Erste',"Πρώτα", "أولى",  '第一道'), Secondi: T('Secondi', 'Main', 'Plats', 'Segundos', 'Haupt',"Κυρίως", "رئيسية",  '主菜'),
+                                Contorno: T('Contorni', 'Sides', 'Accomp.', 'Guarn.', 'Beilagen',"Συνοδ.", "جانبية",  '配菜'), Frutta: T('Dessert', 'Dessert', 'Dessert', 'Postre', 'Dessert',"Επιδόρπιο", "حلوى",  '甜点') };
             const giorni = [...Array(7)].map((_, k) => { const d = new Date(lunIso + 'T12:00:00'); d.setDate(d.getDate() + k); return d; });
             const pastiSett = [];
             let righe = '';
@@ -2203,7 +2242,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                         const delGiorno = base.map((h, k) => /<(strong|b)>/i.test(h) ? bellaMaiuscola(testoPiatto(trad[k] || h)) : null).filter(Boolean);
                         if (delGiorno.length) cella += `<div class="pdf-sett-riga"><span class="pdf-sett-port">${etichette[p]}</span>${delGiorno.map(esc).join(lingua === 'zh' ? '、' : ' · ')}</div>`;
                     });
-                    righe += `<td>${cella || T('solo alternative fisse', 'fixed alternatives only', 'seulement les plats fixes', 'solo platos fijos', 'nur feste Alternativen', '仅固定菜品')}</td>`;
+                    righe += `<td>${cella || T('solo alternative fisse', 'fixed alternatives only', 'seulement les plats fixes', 'solo platos fijos', 'nur feste Alternativen',"μόνο σταθερά πιάτα", "أطباق ثابتة فقط",  '仅固定菜品')}</td>`;
                 });
                 righe += '</tr>';
             });
@@ -2229,22 +2268,22 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             }
             const qr = document.getElementById('pdf-qr').innerHTML.trim();
             mostraFoglioPdf(
-                `<div class="pdf-testa pdf-sett-testa"><div class="pdf-tipo">IMT - ${T('MENU DELLA SETTIMANA', 'WEEKLY MENU', 'MENU DE LA SEMAINE', 'MENÚ SEMANAL', 'WOCHENMENÜ', '本周菜单')}</div>` +
+                `<div class="pdf-testa pdf-sett-testa"><div class="pdf-tipo">IMT - ${T('MENU DELLA SETTIMANA', 'WEEKLY MENU', 'MENU DE LA SEMAINE', 'MENÚ SEMANAL', 'WOCHENMENÜ',"ΜΕΝΟΥ ΕΒΔΟΜΑΔΑΣ", "قائمة الأسبوع",  '本周菜单')}</div>` +
                 `<div class="pdf-data">${esc(intervalloSettimana(lunIso, lingua))}</div></div>` +
                 `<div class="pdf-sett-corpo"><table class="pdf-sett"><thead><tr><th class="pdf-sett-vuota"></th>` +
-                `<th class="pdf-sett-pranzo">${T('Pranzo', 'Lunch', 'Déjeuner', 'Almuerzo', 'Mittagessen', '午餐')}</th><th class="pdf-sett-cena">${T('Cena', 'Dinner', 'Dîner', 'Cena', 'Abendessen', '晚餐')}</th></tr></thead>` +
+                `<th class="pdf-sett-pranzo">${T('Pranzo', 'Lunch', 'Déjeuner', 'Almuerzo', 'Mittagessen',"Μεσημεριανό", "الغداء",  '午餐')}</th><th class="pdf-sett-cena">${T('Cena', 'Dinner', 'Dîner', 'Cena', 'Abendessen',"Δείπνο", "العشاء",  '晚餐')}</th></tr></thead>` +
                 `<tbody>${righe}</tbody></table></div>` +
                 `<div class="pdf-sett-fissi"><div>` +
-                (fissi.length ? `<b>${T('Tutti i giorni anche:', 'Also available every day:', 'Tous les jours aussi :', 'Todos los días también:', 'Jeden Tag außerdem:', '每天还供应：')}</b> ${fissi.map(esc).join(lingua === 'zh' ? '、' : ' · ')}. ` : '') +
-                T('In tabella i piatti del giorno. Menu sempre aggiornato e in sei lingue: inquadra il QR code.',
-                  'The table shows the daily dishes. Always up-to-date menu in six languages: scan the QR code.',
-                  'Le tableau montre les plats du jour. Menu toujours à jour, en six langues : scannez le QR code.',
-                  'En la tabla, los platos del día. Menú siempre actualizado y en seis idiomas: escanea el código QR.',
-                  'Die Tabelle zeigt die Tagesgerichte. Immer aktueller Speiseplan in sechs Sprachen: QR-Code scannen.',
-                  '表中为每日菜品。最新菜单（六种语言）：请扫描二维码。') +
+                (fissi.length ? `<b>${T('Tutti i giorni anche:', 'Also available every day:', 'Tous les jours aussi :', 'Todos los días también:', 'Jeden Tag außerdem:',"Κάθε μέρα επίσης:", "متوفر أيضاً كل يوم:",  '每天还供应：')}</b> ${fissi.map(esc).join(lingua === 'zh' ? '、' : ' · ')}. ` : '') +
+                T('In tabella i piatti del giorno. Menu sempre aggiornato e in otto lingue: inquadra il QR code.',
+                  'The table shows the daily dishes. Always up-to-date menu in eight languages: scan the QR code.',
+                  'Le tableau montre les plats du jour. Menu toujours à jour, en huit langues : scannez le QR code.',
+                  'En la tabla, los platos del día. Menú siempre actualizado y en ocho idiomas: escanea el código QR.',
+                  'Die Tabelle zeigt die Tagesgerichte. Immer aktueller Speiseplan in acht Sprachen: QR-Code scannen.',"Στον πίνακα τα πιάτα της ημέρας. Πάντα ενημερωμένο μενού σε οκτώ γλώσσες: σκάναρε τον κωδικό QR.", "يعرض الجدول أطباق اليوم. قائمة محدثة دائماً بثماني لغات: امسح رمز QR.", 
+                  '表中为每日菜品。最新菜单（八种语言）：请扫描二维码。') +
                 `</div>${qr}</div>` +
                 `<div class="pdf-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`,
-                'pdf-settfoglio');
+                'pdf-settfoglio' + (lingua === 'ar' ? ' pdf-rtl' : ''));
             adattaFoglioPdf();
         }
         // riduce il testo della tabella finché tutto sta nel foglio (anche nei PDF creati dallo script)
@@ -2273,10 +2312,10 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             const rif = pr || ce;
             if (!rif) return;
             const titoli = {
-                Primi: T('Primi', 'First courses', 'Premiers plats', 'Primeros platos', 'Erste Gänge', '第一道菜'),
-                Secondi: T('Secondi', 'Main courses', 'Plats principaux', 'Segundos platos', 'Hauptgerichte', '主菜'),
-                Contorno: T('Contorni', 'Side dishes', 'Accompagnements', 'Guarniciones', 'Beilagen', '配菜'),
-                Frutta: T('Frutta / Dessert', 'Fruit & dessert', 'Fruits / Desserts', 'Fruta / Postres', 'Obst / Desserts', '水果 / 甜点')
+                Primi: T('Primi', 'First courses', 'Premiers plats', 'Primeros platos', 'Erste Gänge',"Πρώτα πιάτα", "الأطباق الأولى",  '第一道菜'),
+                Secondi: T('Secondi', 'Main courses', 'Plats principaux', 'Segundos platos', 'Hauptgerichte',"Κυρίως πιάτα", "الأطباق الرئيسية",  '主菜'),
+                Contorno: T('Contorni', 'Side dishes', 'Accompagnements', 'Guarniciones', 'Beilagen',"Συνοδευτικά", "أطباق جانبية",  '配菜'),
+                Frutta: T('Frutta / Dessert', 'Fruit & dessert', 'Fruits / Desserts', 'Fruta / Postres', 'Obst / Desserts',"Φρούτα & επιδόρπια", "فواكه وحلويات",  '水果 / 甜点')
             };
             const cella = (meal, p) => {
                 if (!meal) return '—';
@@ -2292,14 +2331,14 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             });
             const qr = document.getElementById('pdf-qr').innerHTML.trim();
             mostraFoglioPdf(
-                `<div class="pdf-testa"><div class="pdf-tipo">IMT - ${T('MENU DEL GIORNO', 'DAILY MENU', 'MENU DU JOUR', 'MENÚ DEL DÍA', 'TAGESMENÜ', '今日菜单')}</div>` +
+                `<div class="pdf-testa"><div class="pdf-tipo">IMT - ${T('MENU DEL GIORNO', 'DAILY MENU', 'MENU DU JOUR', 'MENÚ DEL DÍA', 'TAGESMENÜ',"ΜΕΝΟΥ ΤΗΣ ΗΜΕΡΑΣ", "قائمة اليوم",  '今日菜单')}</div>` +
                 `<div class="pdf-data">${esc(dataPasto(rif, lingua))}</div></div>` +
-                `<div class="pdf-giorno-pasti"><div class="pdf-giorno-pranzo">${T('Pranzo', 'Lunch', 'Déjeuner', 'Almuerzo', 'Mittagessen', '午餐')}</div>` +
-                `<div class="pdf-giorno-cena">${T('Cena', 'Dinner', 'Dîner', 'Cena', 'Abendessen', '晚餐')}</div></div>` +
+                `<div class="pdf-giorno-pasti"><div class="pdf-giorno-pranzo">${T('Pranzo', 'Lunch', 'Déjeuner', 'Almuerzo', 'Mittagessen',"Μεσημεριανό", "الغداء",  '午餐')}</div>` +
+                `<div class="pdf-giorno-cena">${T('Cena', 'Dinner', 'Dîner', 'Cena', 'Abendessen',"Δείπνο", "العشاء",  '晚餐')}</div></div>` +
                 `<div class="pdf-corpo pdf-giorno-corpo">${corpo}</div>` +
                 (qr ? `<div class="pdf-qr">${qr}</div>` : '') +
                 `<div class="pdf-piede"><span>${PAGINA_URL.replace('https://', '')}</span><span>by Mazzarisi</span></div>`,
-                'pdf-giornofoglio');
+                'pdf-giornofoglio' + (lingua === 'ar' ? ' pdf-rtl' : ''));
             const box = document.querySelector('#pdf-foglio .pdf-giorno-corpo');
             let fs = 17;
             box.style.fontSize = fs + 'px';
@@ -2329,7 +2368,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                     return;
                 }
                 const isIt = currentLang === 'it';
-                alert(tx('Il file PDF non è ancora pronto: riprova tra un attimo (serve la connessione).', 'The PDF file is not ready yet: try again in a moment (a connection is needed).', "Le fichier PDF n'est pas encore prêt : réessayez dans un instant (connexion nécessaire).", "El archivo PDF aún no está listo: inténtalo en un momento (hace falta conexión).", "Die PDF-Datei ist noch nicht bereit: gleich noch einmal versuchen (Verbindung nötig).", "PDF文件尚未准备好：请稍后重试（需要网络）。"));
+                alert(tx('Il file PDF non è ancora pronto: riprova tra un attimo (serve la connessione).', 'The PDF file is not ready yet: try again in a moment (a connection is needed).', "Le fichier PDF n'est pas encore prêt : réessayez dans un instant (connexion nécessaire).", "El archivo PDF aún no está listo: inténtalo en un momento (hace falta conexión).", "Die PDF-Datei ist noch nicht bereit: gleich noch einmal versuchen (Verbindung nötig).","Το αρχείο PDF δεν είναι ακόμη έτοιμο: δοκίμασε σε λίγο (χρειάζεται σύνδεση).", "ملف PDF غير جاهز بعد: حاول بعد لحظة (يلزم اتصال).",  "PDF文件尚未准备好：请稍后重试（需要网络）。"));
                 return;
             }
             window.print();
@@ -2388,7 +2427,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 if (svg) box.innerHTML = svg;
                 else { const t = document.createElement('div'); t.className = 'qr-testo'; t.textContent = PAGINA_URL; box.appendChild(t); }
             }
-            document.getElementById('qr-esci').textContent = tx('Esci', 'Exit', 'Quitter', 'Salir', 'Schließen', '退出');
+            document.getElementById('qr-esci').textContent = tx('Esci', 'Exit', 'Quitter', 'Salir', 'Schließen',"Έξοδος", "خروج",  '退出');
             const ov = document.getElementById('qr-overlay');
             ov.classList.remove('hidden');
             document.body.style.overflow = 'hidden';
@@ -2480,11 +2519,11 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             const dom = new Date(); dom.setDate(dom.getDate() + 1);
             const domani = `${dom.getFullYear()}-${String(dom.getMonth() + 1).padStart(2, '0')}-${String(dom.getDate()).padStart(2, '0')}`;
             let giorno;
-            if (meal.date === oggi) giorno = tx('oggi', 'today', "aujourd'hui", "hoy", "heute", "今天");
-            else if (meal.date === domani) giorno = tx('domani', 'tomorrow', "demain", "mañana", "morgen", "明天");
+            if (meal.date === oggi) giorno = tx('oggi', 'today', "aujourd'hui", "hoy", "heute","σήμερα", "اليوم",  "今天");
+            else if (meal.date === domani) giorno = tx('domani', 'tomorrow', "demain", "mañana", "morgen","αύριο", "غداً",  "明天");
             else giorno = new Date(meal.date + 'T12:00:00').toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' });
             const pranzo = meal.type.toLowerCase() === 'pranzo';
-            return giorno + tx(pranzo ? ' a pranzo' : ' a cena', pranzo ? ', lunch' : ', dinner', pranzo ? ', déjeuner' : ', dîner', pranzo ? ', almuerzo' : ', cena', pranzo ? ', Mittagessen' : ', Abendessen', pranzo ? ' 午餐' : ' 晚餐');
+            return giorno + tx(pranzo ? ' a pranzo' : ' a cena', pranzo ? ', lunch' : ', dinner', pranzo ? ', déjeuner' : ', dîner', pranzo ? ', almuerzo' : ', cena', pranzo ? ', Mittagessen' : ', Abendessen',pranzo ? ', μεσημεριανό' : ', δείπνο', pranzo ? '، الغداء' : '، العشاء',  pranzo ? ' 午餐' : ' 晚餐');
         }
         function vaiAPasto(i) {
             chiudiPannello();
@@ -2512,7 +2551,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             const pref = ePreferito(v.chiave);
             stella.className = 'stella' + (pref ? ' on' : '');
             stella.textContent = pref ? '★' : '☆';
-            stella.title = pref ? (tx('Togli dai preferiti', 'Remove from favourites', "Retirer des favoris", "Quitar de favoritos", "Aus Favoriten entfernen", "从收藏中移除")) : (tx('Aggiungi ai preferiti', 'Add to favourites', "Ajouter aux favoris", "Añadir a favoritos", "Zu Favoriten hinzufügen", "加入收藏"));
+            stella.title = pref ? (tx('Togli dai preferiti', 'Remove from favourites', "Retirer des favoris", "Quitar de favoritos", "Aus Favoriten entfernen","Αφαίρεση από τα αγαπημένα", "إزالة من المفضلة",  "从收藏中移除")) : (tx('Aggiungi ai preferiti', 'Add to favourites', "Ajouter aux favoris", "Añadir a favoritos", "Zu Favoriten hinzufügen","Προσθήκη στα αγαπημένα", "أضف إلى المفضلة",  "加入收藏"));
             stella.onclick = () => {
                 cambiaPreferito(v.chiave);
                 const ora = ePreferito(v.chiave);
@@ -2525,16 +2564,16 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             const date = document.createElement('div'); date.className = 'piatto-date';
             const prossimi = v.pasti.filter(i => i >= inizio);
             if (!v.delGiorno && prossimi.length > 6) {
-                date.textContent = tx("Alternativa fissa: c'è a ogni pasto.", 'Fixed alternative: available at every meal.', 'Plat fixe : disponible à chaque repas.', 'Plato fijo: disponible en cada comida.', 'Feste Alternative: bei jeder Mahlzeit.', '固定菜品：每餐都有。');
+                date.textContent = tx("Alternativa fissa: c'è a ogni pasto.", 'Fixed alternative: available at every meal.', 'Plat fixe : disponible à chaque repas.', 'Plato fijo: disponible en cada comida.', 'Feste Alternative: bei jeder Mahlzeit.',"Σταθερό πιάτο: υπάρχει σε κάθε γεύμα.", "طبق ثابت: متوفر في كل وجبة.",  '固定菜品：每餐都有。');
             } else if (!prossimi.length) {
-                date.textContent = tx('Non più in programma in questa stagione.', 'No longer scheduled this season.', "Plus au programme cette saison.", "Ya no está previsto esta temporada.", "In dieser Saison nicht mehr geplant.", "本季不再供应。");
+                date.textContent = tx('Non più in programma in questa stagione.', 'No longer scheduled this season.', "Plus au programme cette saison.", "Ya no está previsto esta temporada.", "In dieser Saison nicht mehr geplant.","Δεν προβλέπεται πια αυτή τη σεζόν.", "لم يعد مقرراً هذا الموسم.",  "本季不再供应。");
             } else {
                 prossimi.slice(0, 8).forEach((i, k) => {
                     if (k) date.appendChild(document.createTextNode(' · '));
                     const a = document.createElement('a'); a.textContent = dataBreve(i); a.onclick = () => vaiAPasto(i);
                     date.appendChild(a);
                 });
-                if (prossimi.length > 8) date.appendChild(document.createTextNode(tx(` · e altre ${prossimi.length - 8} volte`, ` · and ${prossimi.length - 8} more`, ` · et ${prossimi.length - 8} autres fois`, ` · y ${prossimi.length - 8} veces más`, ` · und ${prossimi.length - 8} weitere Male`, ` · 另有${prossimi.length - 8}次`)));
+                if (prossimi.length > 8) date.appendChild(document.createTextNode(tx(` · e altre ${prossimi.length - 8} volte`, ` · and ${prossimi.length - 8} more`, ` · et ${prossimi.length - 8} autres fois`, ` · y ${prossimi.length - 8} veces más`, ` · und ${prossimi.length - 8} weitere Male`,` · και άλλες ${prossimi.length - 8} φορές`, ` · و${prossimi.length - 8} مرات أخرى`,  ` · 另有${prossimi.length - 8}次`)));
             }
             testo.appendChild(nome); testo.appendChild(date);
             riga.appendChild(stella); riga.appendChild(testo);
@@ -2543,12 +2582,12 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         function apriCerca() {
             const it = currentLang === 'it';
-            const corpo = apriPannello(tx('Cerca un piatto', 'Find a dish', "Rechercher un plat", "Buscar un plato", "Gericht suchen", "搜索菜品"));
+            const corpo = apriPannello(tx('Cerca un piatto', 'Find a dish', "Rechercher un plat", "Buscar un plato", "Gericht suchen","Αναζήτηση πιάτου", "ابحث عن طبق",  "搜索菜品"));
             const input = document.createElement('input');
             input.type = 'search'; input.className = 'cerca-input'; input.autocomplete = 'off';
-            input.placeholder = tx('Scrivi un piatto, per esempio pizza', 'Type a dish, e.g. pizza', "Tapez un plat, par exemple pizza", "Escribe un plato, por ejemplo pizza", "Gericht eingeben, z. B. Pizza", "输入菜名，例如 披萨");
+            input.placeholder = tx('Scrivi un piatto, per esempio pizza', 'Type a dish, e.g. pizza', "Tapez un plat, par exemple pizza", "Escribe un plato, por ejemplo pizza", "Gericht eingeben, z. B. Pizza","Γράψε ένα πιάτο, π.χ. πίτσα", "اكتب اسم طبق، مثلاً بيتزا",  "输入菜名，例如 披萨");
             const nota = document.createElement('div'); nota.className = 'pannello-nota';
-            nota.textContent = tx('Tocca una data per aprire quel pasto, la stellina per aggiungere il piatto ai preferiti.', 'Tap a date to open that meal, the star to add the dish to your favourites.', "Touchez une date pour ouvrir ce repas, l'étoile pour ajouter le plat aux favoris.", "Toca una fecha para abrir esa comida y la estrella para añadir el plato a favoritos.", "Tippe auf ein Datum, um die Mahlzeit zu öffnen, auf den Stern für die Favoriten.", "点日期打开该餐，点星号把菜品加入收藏。");
+            nota.textContent = tx('Tocca una data per aprire quel pasto, la stellina per aggiungere il piatto ai preferiti.', 'Tap a date to open that meal, the star to add the dish to your favourites.', "Touchez une date pour ouvrir ce repas, l'étoile pour ajouter le plat aux favoris.", "Toca una fecha para abrir esa comida y la estrella para añadir el plato a favoritos.", "Tippe auf ein Datum, um die Mahlzeit zu öffnen, auf den Stern für die Favoriten.","Πάτησε μια ημερομηνία για να ανοίξεις το γεύμα, το αστέρι για να προσθέσεις το πιάτο στα αγαπημένα.", "اضغط تاريخاً لفتح تلك الوجبة، واضغط النجمة لإضافة الطبق إلى المفضلة.",  "点日期打开该餐，点星号把菜品加入收藏。");
             const ris = document.createElement('div');
             corpo.appendChild(input); corpo.appendChild(nota); corpo.appendChild(ris);
             const inizio = primoPastoDaOggi();
@@ -2561,7 +2600,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                     const pa = a.pasti.find(i => i >= inizio), pb = b.pasti.find(i => i >= inizio);
                     return (pa === undefined ? 1e9 : pa) - (pb === undefined ? 1e9 : pb) || nomePiatto(a).localeCompare(nomePiatto(b));
                 });
-                if (!trovati.length) { ris.textContent = tx('Nessun piatto trovato.', 'No dishes found.', "Aucun plat trouvé.", "Ningún plato encontrado.", "Kein Gericht gefunden.", "未找到菜品。"); return; }
+                if (!trovati.length) { ris.textContent = tx('Nessun piatto trovato.', 'No dishes found.', "Aucun plat trouvé.", "Ningún plato encontrado.", "Kein Gericht gefunden.","Δεν βρέθηκαν πιάτα.", "لم يتم العثور على أطباق.",  "未找到菜品。"); return; }
                 trovati.slice(0, 40).forEach(v => ris.appendChild(rigaPiatto(v, inizio)));
             };
             input.onkeydown = e => { if (e.key === 'Escape') chiudiPannello(); };
@@ -2570,17 +2609,17 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         function apriPreferiti() {
             const it = currentLang === 'it';
-            const corpo = apriPannello(tx('I tuoi piatti preferiti', 'Your favourite dishes', "Vos plats favoris", "Tus platos favoritos", "Deine Lieblingsgerichte", "我收藏的菜品"));
+            const corpo = apriPannello(tx('I tuoi piatti preferiti', 'Your favourite dishes', "Vos plats favoris", "Tus platos favoritos", "Deine Lieblingsgerichte","Τα αγαπημένα σου πιάτα", "أطباقك المفضلة",  "我收藏的菜品"));
             const idx = indice(), inizio = primoPastoDaOggi();
             const voci = leggiPreferiti().map(k => idx.get(k)).filter(Boolean);
             const nota = document.createElement('div'); nota.className = 'pannello-nota';
             nota.textContent = voci.length
-                ? (tx('Nel menu i preferiti sono evidenziati con ⭐. Tocca la stellina per toglierne uno, una data per aprire quel pasto.', 'Favourites are highlighted with ⭐ in the menu. Tap the star to remove one, a date to open that meal.', "Dans le menu, les favoris sont marqués d'une ⭐. Touchez l'étoile pour en retirer un, une date pour ouvrir ce repas.", "En el menú los favoritos llevan ⭐. Toca la estrella para quitar uno y una fecha para abrir esa comida.", "Im Menü sind Favoriten mit ⭐ markiert. Tippe auf den Stern zum Entfernen, auf ein Datum zum Öffnen.", "菜单中收藏的菜品带⭐。点星号可取消，点日期打开该餐。"))
-                : (tx('Non hai ancora preferiti. Usa 🔍 Cerca, trova un piatto e tocca la stellina ☆ accanto al nome.', 'No favourites yet. Use 🔍 Find, look up a dish and tap the star ☆ next to its name.', "Pas encore de favoris. Utilisez 🔍 Rechercher, trouvez un plat et touchez l'étoile ☆ à côté du nom.", "Aún no tienes favoritos. Usa 🔍 Buscar, encuentra un plato y toca la estrella ☆ junto al nombre.", "Noch keine Favoriten. Nutze 🔍 Suchen, finde ein Gericht und tippe auf den Stern ☆ neben dem Namen.", "还没有收藏。用 🔍 搜索 找到菜品，点名称旁的星号 ☆。"));
+                ? (tx('Nel menu i preferiti sono evidenziati con ⭐. Tocca la stellina per toglierne uno, una data per aprire quel pasto.', 'Favourites are highlighted with ⭐ in the menu. Tap the star to remove one, a date to open that meal.', "Dans le menu, les favoris sont marqués d'une ⭐. Touchez l'étoile pour en retirer un, une date pour ouvrir ce repas.", "En el menú los favoritos llevan ⭐. Toca la estrella para quitar uno y una fecha para abrir esa comida.", "Im Menü sind Favoriten mit ⭐ markiert. Tippe auf den Stern zum Entfernen, auf ein Datum zum Öffnen.","Στο μενού τα αγαπημένα έχουν ⭐. Πάτησε το αστέρι για αφαίρεση, μια ημερομηνία για να ανοίξεις το γεύμα.", "في القائمة تظهر المفضلة مع ⭐. اضغط النجمة لإزالة طبق، واضغط تاريخاً لفتح تلك الوجبة.",  "菜单中收藏的菜品带⭐。点星号可取消，点日期打开该餐。"))
+                : (tx('Non hai ancora preferiti. Usa 🔍 Cerca, trova un piatto e tocca la stellina ☆ accanto al nome.', 'No favourites yet. Use 🔍 Find, look up a dish and tap the star ☆ next to its name.', "Pas encore de favoris. Utilisez 🔍 Rechercher, trouvez un plat et touchez l'étoile ☆ à côté du nom.", "Aún no tienes favoritos. Usa 🔍 Buscar, encuentra un plato y toca la estrella ☆ junto al nombre.", "Noch keine Favoriten. Nutze 🔍 Suchen, finde ein Gericht und tippe auf den Stern ☆ neben dem Namen.","Δεν έχεις ακόμη αγαπημένα. Πάτησε 🔍 Αναζήτηση, βρες ένα πιάτο και πάτησε το αστέρι ☆ δίπλα στο όνομα.", "لا توجد مفضلة بعد. استخدم 🔍 بحث، ابحث عن طبق واضغط النجمة ☆ بجانب اسمه.",  "还没有收藏。用 🔍 搜索 找到菜品，点名称旁的星号 ☆。"));
             corpo.appendChild(nota);
             voci.forEach(v => corpo.appendChild(rigaPiatto(v, inizio)));
             if (!voci.length) {
-                const b = document.createElement('button'); b.className = 'share-action'; b.textContent = tx('🔍 Cerca un piatto', '🔍 Find a dish', "🔍 Rechercher un plat", "🔍 Buscar un plato", "🔍 Gericht suchen", "🔍 搜索菜品");
+                const b = document.createElement('button'); b.className = 'share-action'; b.textContent = tx('🔍 Cerca un piatto', '🔍 Find a dish', "🔍 Rechercher un plat", "🔍 Buscar un plato", "🔍 Gericht suchen","🔍 Αναζήτηση πιάτου", "🔍 ابحث عن طبق",  "🔍 搜索菜品");
                 b.onclick = apriCerca; corpo.appendChild(b);
             }
         }
@@ -2604,9 +2643,9 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
 
         function aggiornaStrumenti() {
             const it = currentLang === 'it';
-            document.getElementById('btn-cerca').textContent = tx('🔍 Cerca', '🔍 Find', "🔍 Rechercher", "🔍 Buscar", "🔍 Suchen", "🔍 搜索");
-            document.getElementById('btn-preferiti').textContent = tx('⭐ Preferiti', '⭐ Favourites', "⭐ Favoris", "⭐ Favoritos", "⭐ Favoriten", "⭐ 收藏");
-            document.getElementById('btn-settimana').textContent = tx('📅 Settimana', '📅 Week', "📅 Semaine", "📅 Semana", "📅 Woche", "📅 本周");
+            document.getElementById('btn-cerca').textContent = tx('🔍 Cerca', '🔍 Find', "🔍 Rechercher", "🔍 Buscar", "🔍 Suchen","🔍 Αναζήτηση", "🔍 بحث",  "🔍 搜索");
+            document.getElementById('btn-preferiti').textContent = tx('⭐ Preferiti', '⭐ Favourites', "⭐ Favoris", "⭐ Favoritos", "⭐ Favoriten","⭐ Αγαπημένα", "⭐ المفضلة",  "⭐ 收藏");
+            document.getElementById('btn-settimana').textContent = tx('📅 Settimana', '📅 Week', "📅 Semaine", "📅 Semana", "📅 Woche","📅 Εβδομάδα", "📅 الأسبوع",  "📅 本周");
             aggiornaAvvisoPref();
             if (typeof codaMostra === 'function' && codaUltimoControllo) codaMostra();
         }
@@ -2622,7 +2661,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
         function cambiaSettimana(passo) { lunediSettimana.setDate(lunediSettimana.getDate() + 7 * passo); disegnaSettimana(); }
         function disegnaSettimana() {
             const it = currentLang === 'it', lc = loc();
-            const corpo = apriPannello(tx('Menu della settimana', 'Weekly menu', "Menu de la semaine", "Menú de la semana", "Wochenmenü", "本周菜单"));
+            const corpo = apriPannello(tx('Menu della settimana', 'Weekly menu', "Menu de la semaine", "Menú de la semana", "Wochenmenü","Μενού εβδομάδας", "قائمة الأسبوع",  "本周菜单"));
             const giorni = [...Array(7)].map((_, k) => { const d = new Date(lunediSettimana); d.setDate(d.getDate() + k); return d; });
             const primo = isoDi(giorni[0]), ultimo = isoDi(giorni[6]);
             const nav = document.createElement('div'); nav.className = 'sett-nav';
@@ -2646,7 +2685,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                 g.appendChild(data);
                 ['pranzo', 'cena'].forEach(tipo => {
                     const box = document.createElement('div'); box.className = 'sett-pasto';
-                    const etichetta = tipo === 'pranzo' ? tx('Pranzo', 'Lunch', 'Déjeuner', 'Almuerzo', 'Mittagessen', '午餐') : tx('Cena', 'Dinner', 'Dîner', 'Cena', 'Abendessen', '晚餐');
+                    const etichetta = tipo === 'pranzo' ? tx('Pranzo', 'Lunch', 'Déjeuner', 'Almuerzo', 'Mittagessen',"Μεσημεριανό", "الغداء",  '午餐') : tx('Cena', 'Dinner', 'Dîner', 'Cena', 'Abendessen',"Δείπνο", "العشاء",  '晚餐');
                     let html = `<div class="sett-tipo ${tipo}">${etichetta}</div>`;
                     const i = menuData.findIndex(m => m.date === iso && m.type.toLowerCase() === tipo);
                     if (i === -1) { box.innerHTML = html + '<div class="sett-vuoto">—</div>'; box.style.cursor = 'default'; g.appendChild(box); return; }
@@ -2661,9 +2700,9 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
                             righe.push(`<div class="sett-piatto${pr ? ' pref' : ''}">${nome}${pr ? ' ⭐' : ''}</div>`);
                         });
                     });
-                    box.innerHTML = html + (righe.length ? righe.join('') : `<div class="sett-vuoto">${tx('solo alternative fisse', 'fixed alternatives only', "seulement les plats fixes", "solo platos fijos", "nur feste Alternativen", "仅固定菜品")}</div>`);
+                    box.innerHTML = html + (righe.length ? righe.join('') : `<div class="sett-vuoto">${tx('solo alternative fisse', 'fixed alternatives only', "seulement les plats fixes", "solo platos fijos", "nur feste Alternativen","μόνο σταθερά πιάτα", "أطباق ثابتة فقط",  "仅固定菜品")}</div>`);
                     if (i === currentIndex) box.classList.add('attuale');
-                    box.title = tx('Apri questo pasto', 'Open this meal', "Ouvrir ce repas", "Abrir esta comida", "Diese Mahlzeit öffnen", "打开这一餐");
+                    box.title = tx('Apri questo pasto', 'Open this meal', "Ouvrir ce repas", "Abrir esta comida", "Diese Mahlzeit öffnen","Άνοιγμα γεύματος", "افتح هذه الوجبة",  "打开这一餐");
                     box.onclick = () => vaiAPasto(i);
                     g.appendChild(box);
                 });
@@ -2671,7 +2710,7 @@ __BTN_MANUALE__        <button class="pdf-btn" id="btn-qr" onclick="apriQr(event
             });
             corpo.appendChild(lista);
             const nota = document.createElement('div'); nota.className = 'pannello-nota';
-            nota.textContent = tx('Solo i piatti del giorno; le alternative fisse ci sono sempre. Tocca un pasto per aprirlo.', 'Daily dishes only; the fixed alternatives are always available. Tap a meal to open it.', "Seulement les plats du jour ; les plats fixes sont toujours disponibles. Touchez un repas pour l’ouvrir.", "Solo los platos del día; los platos fijos están siempre. Toca una comida para abrirla.", "Nur die Tagesgerichte; die festen Alternativen gibt es immer. Tippe auf eine Mahlzeit, um sie zu öffnen.", "仅显示每日菜品；固定菜品每天都有。点一餐即可打开。");
+            nota.textContent = tx('Solo i piatti del giorno; le alternative fisse ci sono sempre. Tocca un pasto per aprirlo.', 'Daily dishes only; the fixed alternatives are always available. Tap a meal to open it.', "Seulement les plats du jour ; les plats fixes sont toujours disponibles. Touchez un repas pour l’ouvrir.", "Solo los platos del día; los platos fijos están siempre. Toca una comida para abrirla.", "Nur die Tagesgerichte; die festen Alternativen gibt es immer. Tippe auf eine Mahlzeit, um sie zu öffnen.","Μόνο τα πιάτα της ημέρας· τα σταθερά πιάτα υπάρχουν πάντα. Πάτησε ένα γεύμα για να το ανοίξεις.", "أطباق اليوم فقط؛ الأطباق الثابتة متوفرة دائماً. اضغط على وجبة لفتحها.",  "仅显示每日菜品；固定菜品每天都有。点一餐即可打开。");
             corpo.appendChild(nota);
         }
 

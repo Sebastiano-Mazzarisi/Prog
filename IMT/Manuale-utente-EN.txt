@@ -67,13 +67,13 @@ At the bottom of the page:
 
 5. LANGUAGE
 
-- The menu is in six languages: Italian, English, French, Spanish,
-  German and Chinese.
-- Tap the flag to the left of the counter: a window opens with the six
-  languages. Tap the one you want; the language in use is highlighted.
+- The menu is in eight languages: Italian, English, French, Spanish,
+  German, Greek, Arabic and Chinese. Arabic reads from right to left.
+- Tap the flag to the left of the counter: a window opens with the
+  eight languages. Tap the one you want; the language in use is
+  highlighted.
 - The dishes, titles, dates, buttons, windows and the weekly PDF sheet
-  all change language. The daily PDF sheet stays in Italian and
-  English.
+  all change language, and so do the daily and weekly PDF sheets.
 - Tapping the menu does not change the language: change it only from
   the flag.
 - The page remembers your choice and opens in the same language next
@@ -100,7 +100,8 @@ At the bottom of the page:
   - in red the devices online now, in blue the others; in each group the
     most recent is at the top;
   - on the right, the language used: IT in blue, EN in green, FR in
-    purple, ES in orange, DE in grey, ZH in red.
+    purple, ES in orange, DE in grey, EL in dark cyan, AR in brown, ZH in
+    red.
 - Your own device is one of the red ones: tap its row to give it a name
   (up to 30 characters), for example "Anna's phone". Confirm with OK or
   Enter.
@@ -167,10 +168,15 @@ At the bottom of the page:
 
 - At the bottom of the page, tap the PDF oval and choose the sheet:
   - QR code: the notice to put up at the canteen entrance, with one
-    line in Italian, English, French, Spanish, German and Chinese and
+    line in Italian, English, French, Spanish, German, Greek, Arabic and
+    Chinese and
     the 5 cm QR code in the middle of the sheet (for a true 5 cm, print
     at actual size, 100%);
-  - Day: the menu of the meal you are looking at (described below);
+  - Day: the menu of the day you are looking at, in the language you
+    have set: lunch on the left and dinner on the right, course by
+    course (first courses, main courses, side dishes, fruit and
+    dessert), with the daily dishes in bold and the fixed alternatives
+    in regular type; the page QR code at the bottom;
   - Week: the whole menu for the week of the meal you are looking at,
     in the language you have set, on a single A4 sheet: a table with
     the days from Monday to Sunday and the daily dishes for lunch and
@@ -183,20 +189,16 @@ At the bottom of the page:
   inside the page instead, with two buttons at the top: "Share / Print"
   opens the iPhone Share panel (from there Print, Save to Files,
   WhatsApp...), "Exit" goes back to the menu.
-- The Day sheet is always in Italian and English:
-  - at the top, title and date in both languages, for example
-    "IMT - PRANZO | LUNCH";
-  - for each course a table with Italian on the left and English on the
-    right, line by line;
-  - at the bottom, the QR code of the page, handy for anyone who finds
-    the printed sheet.
 - Without a connection the sheet appears inside the page, with two
   buttons at the top:
   - "Print / Save PDF" opens your device's print dialog; from there
     choose a printer or "Save as PDF" (on iPhone: Print, then Share and
     Save to Files);
   - "Exit" goes back to the menu; on a computer the Esc key works too.
-- Every sheet always fits on a single A4 page.
+- Every sheet always fits on a single A4 page: if there are many
+  dishes, the text shrinks by itself just enough.
+- Ready-made PDF files exist from today onwards; for past days and
+  weeks the sheet opens inside the page, with "Print / Save PDF".
 
 
 13. SHOWING THE QR CODE

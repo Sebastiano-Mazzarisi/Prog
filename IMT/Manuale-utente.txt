@@ -72,14 +72,14 @@ In fondo alla pagina:
 
 5. LINGUA
 
-- Il menu è in sei lingue: italiano, inglese, francese, spagnolo,
-  tedesco e cinese.
+- Il menu è in otto lingue: italiano, inglese, francese, spagnolo,
+  tedesco, greco, arabo e cinese. In arabo il testo si legge da destra
+  a sinistra.
 - Toccare la bandierina a sinistra del contatore: si apre una finestra
-  con le sei lingue. Toccare quella voluta; la lingua in uso è
+  con le otto lingue. Toccare quella voluta; la lingua in uso è
   evidenziata.
 - Cambiano lingua i piatti, i titoli, le date, i pulsanti, le finestre
-  e il foglio PDF della settimana. Il foglio PDF del giorno resta in
-  italiano e in inglese.
+  e i fogli PDF del giorno e della settimana.
 - Toccando il menu la lingua non cambia: si cambia solo dalla
   bandierina.
 - La pagina ricorda la scelta: alla prossima apertura riparte nella
@@ -106,7 +106,8 @@ In fondo alla pagina:
   - in rosso quelli collegati adesso, in blu gli altri; in ogni gruppo
     il più recente sta in alto;
   - a destra la lingua usata: IT in blu, EN in verde, FR in viola,
-    ES in arancio, DE in grigio, ZH in rosso.
+    ES in arancio, DE in grigio, EL in azzurro scuro, AR in marrone, ZH in
+    rosso.
 - Il proprio dispositivo è tra quelli rossi: toccando la sua riga gli si
   può dare un nome (massimo 30 caratteri), per esempio "Telefono di
   Anna". Confermare con OK o con Invio.
@@ -175,11 +176,15 @@ In fondo alla pagina:
 
 - In fondo alla pagina toccare l'ovale PDF e scegliere il foglio:
   - QRCode: l'avviso da affiggere all'ingresso della mensa, con una
-    riga in italiano, inglese, francese, spagnolo, tedesco e cinese e
+    riga in italiano, inglese, francese, spagnolo, tedesco, greco, arabo
+    e cinese e
     il QR code di 5 cm al centro del foglio (per avere davvero 5 cm,
     stampare a grandezza reale, 100%);
-  - Giorno: il menu del pasto che si sta guardando (descritto qui
-    sotto);
+  - Giorno: il menu del giorno che si sta guardando, nella lingua
+    impostata: pranzo a sinistra e cena a destra, portata per portata
+    (primi, secondi, contorni, frutta e dessert), con i piatti del
+    giorno in grassetto e le alternative fisse in carattere normale; in
+    fondo il QR code della pagina;
   - Settimana: tutto il menu della settimana del pasto che si sta
     guardando, nella lingua impostata, su un solo foglio A4: una
     tabella con i giorni da lunedì a domenica e i piatti del giorno di
@@ -192,20 +197,17 @@ In fondo alla pagina:
   invece dentro la pagina, con due tasti in alto: "Condividi / Stampa"
   apre il pannello Condividi dell'iPhone (da lì Stampa, Salva su File,
   WhatsApp...), "Esci" torna al menu.
-- Il foglio Giorno è sempre in italiano e in inglese:
-  - in alto titolo e data in tutte e due le lingue, per esempio
-    "IMT - PRANZO | LUNCH";
-  - per ogni portata una tabella con l'italiano a sinistra e l'inglese
-    a destra, riga per riga;
-  - in fondo il QR code della pagina, comodo per chi trova il foglio
-    stampato.
 - Senza connessione il foglio compare dentro la pagina, con due tasti
   in alto:
   - "Stampa / Salva PDF" apre la stampa del dispositivo; da lì si
     sceglie la stampante oppure "Salva come PDF" (sull'iPhone: Stampa,
     poi Condividi e Salva su File);
   - "Esci" torna al menu; sul computer va bene anche il tasto Esc.
-- Ogni foglio esce sempre su una sola pagina A4.
+- Ogni foglio esce sempre su una sola pagina A4: se i piatti sono
+  tanti, il testo si rimpicciolisce da solo quanto basta.
+- I file PDF pronti ci sono da oggi in avanti; per i giorni e le
+  settimane passati il foglio si apre dentro la pagina, con "Stampa /
+  Salva PDF".
 
 
 13. MOSTRARE IL QR CODE
